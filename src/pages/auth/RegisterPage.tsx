@@ -53,8 +53,14 @@ const STEPS = [
 ] as const;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+// Nom d'utilisateur permissif : lettres accentuées, chiffres, espaces,
+// tiret, apostrophe, point et tiret bas sont acceptés (2 à 40 caractères).
+const USERNAME_RE = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} _.'-]{1,39}$/u;
 const PHONE_RE = /^\+?[0-9\s().-]{6,20}$/;
+
+function normalizeUsername(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
 
 const LABEL_CLASS = 'text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
 const FIELD_CLASS = 'h-9 text-[13px] md:text-[13px]';
@@ -112,8 +118,9 @@ function validateStep(step: number, form: RegisterForm): Record<string, string> 
     if (form.lastName.trim().length < 2) errors.lastName = 'Indiquez votre nom (2 caractères minimum).';
     if (!form.username.trim()) {
       errors.username = "Choisissez un nom d'utilisateur.";
-    } else if (!USERNAME_RE.test(form.username.trim())) {
-      errors.username = '3 à 20 caractères : lettres, chiffres et tiret bas (_) uniquement.';
+    } else if (!USERNAME_RE.test(normalizeUsername(form.username))) {
+      errors.username =
+        '2 à 40 caractères : lettres (accents acceptés), chiffres, espaces, tiret, apostrophe, point et tiret bas.';
     }
     if (!form.city) errors.city = 'Sélectionnez votre ville.';
     if (!form.phone.trim()) {
@@ -340,7 +347,7 @@ export default function RegisterPage() {
       password: form.password,
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
-      username: form.username.trim(),
+      username: normalizeUsername(form.username),
       city: form.city,
       phone: form.phone.trim(),
       accountType: form.accountType as AccountType,
@@ -510,7 +517,7 @@ export default function RegisterPage() {
                     />
                   </div>
                   <p id="reg-username-hint" className="text-[11px] leading-relaxed text-muted-foreground">
-                    3 à 20 caractères : lettres, chiffres et tiret bas (_) uniquement.
+                    2 à 40 caractères : lettres (accents acceptés), chiffres, espaces, tiret, apostrophe, point et tiret bas.
                   </p>
                   <FieldError message={errors.username} />
                 </div>

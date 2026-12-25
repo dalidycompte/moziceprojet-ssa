@@ -152,10 +152,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback(async (payload: SignUpPayload) => {
     try {
       const email = payload.email.trim().toLowerCase();
+      const username = payload.username.trim().replace(/\s+/g, ' ');
+      const usernameKey = username
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
       const { data: existing } = await supabase
         .from('profiles')
         .select('id')
-        .eq('username', payload.username.trim().toLowerCase())
+        .ilike('username', usernameKey)
         .maybeSingle();
       if (existing) {
         throw new Error("Ce nom d'utilisateur est déjà utilisé.");
@@ -174,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: {
             first_name: payload.firstName,
             last_name: payload.lastName,
-            username: payload.username.trim().toLowerCase(),
+            username,
             city: payload.city,
             account_type: payload.accountType,
           },
