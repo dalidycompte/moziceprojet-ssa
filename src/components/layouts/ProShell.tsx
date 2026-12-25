@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
 import { DashboardLayout, type DashboardNavItem } from '@/components/layouts/DashboardLayout';
+import { SubscriptionExpiryWarning } from '@/components/pro/SubscriptionExpiryWarning';
 import { useAuth } from '@/contexts/AuthContext';
 
 const NAV: DashboardNavItem[] = [
@@ -60,7 +61,10 @@ export function ProShell() {
       subtitle={isCarRental ? `Agence de location — ${profile?.email ?? ''}` : (profile?.email ?? undefined)}
       breadcrumb="Espace professionnel"
     >
-      <Outlet />
+      <>
+        <SubscriptionExpiryWarning />
+        <Outlet />
+      </>
     </DashboardLayout>
   );
 }
