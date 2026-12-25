@@ -15,12 +15,21 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 export const CHARIOW_API_BASE = 'https://api.chariow.com/v1';
 
+function readEnvCaseInsensitive(target: string): string | null {
+  const env = Deno.env.toObject();
+  const direct = env[target]?.trim();
+  if (direct) return direct;
+  const key = Object.keys(env).find((name) => name.toLowerCase() === target.toLowerCase());
+  const value = key ? env[key]?.trim() : '';
+  return value ? value : null;
+}
+
 export function getChariowApiKey(): string | null {
-  return Deno.env.get('CHARIOW_API_KEY') ?? null;
+  return readEnvCaseInsensitive('CHARIOW_API_KEY');
 }
 
 export function getPulseSecret(): string | null {
-  return Deno.env.get('CHARIOW_PULSE_SECRET') ?? null;
+  return readEnvCaseInsensitive('CHARIOW_PULSE_SECRET');
 }
 
 export function createAdminClient() {
