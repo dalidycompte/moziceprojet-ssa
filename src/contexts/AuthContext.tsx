@@ -170,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password: payload.password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
           data: {
             first_name: payload.firstName,
             last_name: payload.lastName,
@@ -210,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}login`,
       });
       if (error) throw error;
       return { error: null };

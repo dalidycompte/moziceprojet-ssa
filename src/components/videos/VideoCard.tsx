@@ -55,7 +55,7 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
     }
   }, [active]);
 
-  const listingUrl = `${window.location.origin}/listing/${video.listing_id}`;
+  const listingUrl = `${window.location.origin}${import.meta.env.BASE_URL}listing/${video.listing_id}`;
   const shareText = video.caption ?? video.listing_title;
 
   const registerShare = async () => {

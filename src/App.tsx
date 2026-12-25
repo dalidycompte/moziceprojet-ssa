@@ -48,7 +48,7 @@ import VideosPage from '@/pages/public/VideosPage';
 
 const App: React.FC = () => {
   return (
-    <Router>
+    <Router basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <RouteGuard>
           <ScrollToTop />
