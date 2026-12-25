@@ -48,17 +48,21 @@ export function useFormDraft<T>(key: string, value: T, options: UseFormDraftOpti
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const mounted = useRef(false);
   const timer = useRef<number | null>(null);
+  const latestRef = useRef(value);
+  latestRef.current = value;
+  const keyRef = useRef(key);
+  keyRef.current = key;
 
   const write = useCallback(() => {
     try {
       const stamp = Date.now();
-      window.localStorage.setItem(PREFIX + key, JSON.stringify({ value, savedAt: stamp }));
+      window.localStorage.setItem(PREFIX + keyRef.current, JSON.stringify({ value: latestRef.current, savedAt: stamp }));
       setSavedAt(stamp);
       setStatus('saved');
     } catch {
       setStatus('error');
     }
-  }, [key, value]);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -72,13 +76,18 @@ export function useFormDraft<T>(key: string, value: T, options: UseFormDraftOpti
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [enabled, delay, write]);
+  }, [enabled, delay, write, value]);
 
   useEffect(() => {
     if (!enabled) return;
     const flush = () => {
       try {
-        window.localStorage.setItem(PREFIX + key, JSON.stringify({ value, savedAt: Date.now() }));
+        // Toujours la dernière saisie, même si le délai de 700 ms n'est pas écoulé
+        // (bascule vers une autre application, verrouillage de l'écran, fermeture…).
+        window.localStorage.setItem(
+          PREFIX + keyRef.current,
+          JSON.stringify({ value: latestRef.current, savedAt: Date.now() }),
+        );
       } catch {
         // Ignoré : la saisie reste en mémoire.
       }
@@ -87,12 +96,14 @@ export function useFormDraft<T>(key: string, value: T, options: UseFormDraftOpti
       if (document.visibilityState === 'hidden') flush();
     };
     window.addEventListener('pagehide', flush);
+    window.addEventListener('blur', flush);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('blur', flush);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, key, value]);
+  }, [enabled]);
 
   const clear = useCallback(() => {
     clearDraft(key);

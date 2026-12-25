@@ -104,7 +104,14 @@ export default function ProProfilePage() {
       const [biz, cityRows] = await Promise.all([fetchMyBusiness(user.id), fetchCities()]);
       setCities(Array.isArray(cityRows) ? cityRows : []);
       setBusiness(biz);
-      if (biz) {
+      // Le brouillon local (saisie non encore enregistrée) prime sur les
+      // valeurs enregistrées : on le lit avant toute réinitialisation, sinon
+      // un retour sur l'app après bascule effaçait tout ce qui avait été saisi.
+      const stored = readDraft<FormState>(draftKey);
+      if (stored?.value) {
+        setForm((current) => ({ ...current, ...stored.value }));
+        setDraftChecked(true);
+      } else if (biz) {
         setForm(toForm(biz));
       } else {
         setForm({
@@ -119,7 +126,7 @@ export default function ProProfilePage() {
     } finally {
       setLoading(false);
     }
-  }, [user, profile?.account_type, profile?.phone, profile?.city]);
+  }, [user, draftKey, profile?.account_type, profile?.phone, profile?.city]);
 
   useEffect(() => {
     void load();

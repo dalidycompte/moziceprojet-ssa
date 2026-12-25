@@ -332,6 +332,17 @@ export default function ProListingFormPage() {
           })),
         );
       } else {
+        // Brouillon local d'une nouvelle annonce : il prime sur les valeurs
+        // par défaut du profil. On le lit AVANT toute réinitialisation, sinon
+        // l'utilisateur qui revient sur l'app (bascule d'application,
+        // actualisation, reconnexion) perdait tout ce qu'il avait saisi.
+        const stored = readDraft<{ form: FormState; images: string[]; dishDrafts: DishDraft[] }>(draftKey);
+        if (stored?.value?.form) {
+          setForm((current) => ({ ...EMPTY_FORM, ...current, ...stored.value.form }));
+          if (Array.isArray(stored.value.images)) setImages(stored.value.images);
+          if (Array.isArray(stored.value.dishDrafts)) setDishDrafts(stored.value.dishDrafts);
+          setDraftChecked(true);
+        } else {
         const category = biz?.account_type ?? profile?.account_type ?? 'hotel';
         setForm({
           ...EMPTY_FORM,
@@ -346,13 +357,14 @@ export default function ProListingFormPage() {
           longitude: biz?.longitude === null || biz?.longitude === undefined ? '' : String(biz.longitude),
           openingHours: biz?.opening_hours ?? '',
         });
+        }
       }
     } catch (err) {
       toast.error(`Chargement impossible : ${(err as Error).message}`);
     } finally {
       setLoading(false);
     }
-  }, [user, id, profile?.account_type, profile?.phone, profile?.city]);
+  }, [user, id, draftKey, profile?.account_type, profile?.phone, profile?.city]);
 
   useEffect(() => {
     void load();
