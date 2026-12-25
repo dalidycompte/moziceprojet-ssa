@@ -506,6 +506,7 @@ export type Database = {
           currency: string
           description: string | null
           district: string | null
+          fuel_type: string | null
           id: string
           is_sponsored: boolean
           is_verified: boolean
@@ -525,6 +526,7 @@ export type Database = {
           price_week: number | null
           rating_avg: number
           rejection_reason: string | null
+          rental_availability: string
           reviews_count: number
           seats: number | null
           services: string[]
@@ -533,6 +535,7 @@ export type Database = {
           title: string
           transmission: string | null
           updated_at: string
+          vehicle_body_type: string | null
           vehicle_brand: string | null
           vehicle_model: string | null
           vehicle_year: number | null
@@ -556,6 +559,7 @@ export type Database = {
           currency?: string
           description?: string | null
           district?: string | null
+          fuel_type?: string | null
           id?: string
           is_sponsored?: boolean
           is_verified?: boolean
@@ -575,6 +579,7 @@ export type Database = {
           price_week?: number | null
           rating_avg?: number
           rejection_reason?: string | null
+          rental_availability?: string
           reviews_count?: number
           seats?: number | null
           services?: string[]
@@ -583,6 +588,7 @@ export type Database = {
           title: string
           transmission?: string | null
           updated_at?: string
+          vehicle_body_type?: string | null
           vehicle_brand?: string | null
           vehicle_model?: string | null
           vehicle_year?: number | null
@@ -605,6 +611,7 @@ export type Database = {
           currency?: string
           description?: string | null
           district?: string | null
+          fuel_type?: string | null
           id?: string
           is_sponsored?: boolean
           is_verified?: boolean
@@ -624,6 +631,7 @@ export type Database = {
           price_week?: number | null
           rating_avg?: number
           rejection_reason?: string | null
+          rental_availability?: string
           reviews_count?: number
           seats?: number | null
           services?: string[]
@@ -632,6 +640,7 @@ export type Database = {
           title?: string
           transmission?: string | null
           updated_at?: string
+          vehicle_body_type?: string | null
           vehicle_brand?: string | null
           vehicle_model?: string | null
           vehicle_year?: number | null

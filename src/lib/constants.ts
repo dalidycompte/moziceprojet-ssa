@@ -97,6 +97,57 @@ export const SERVICE_OPTIONS = [
 
 export const TRANSMISSION_OPTIONS = ['Automatique', 'Manuelle'];
 
+export const FUEL_TYPE_OPTIONS = ['Essence', 'Diesel', 'Hybride', 'Électrique'];
+
+export const VEHICLE_BODY_TYPE_OPTIONS = [
+  'Berline',
+  'SUV / 4x4',
+  'Citadine',
+  'Break',
+  'Pick-up',
+  'Minivan / Monospace',
+  'Cabriolet',
+  'Utilitaire',
+];
+
+export const VEHICLE_AMENITY_OPTIONS = [
+  'Climatisation',
+  'GPS',
+  'Bluetooth',
+  'Caméra de recul',
+  'Sièges en cuir',
+  'Toit ouvrant',
+  'Régulateur de vitesse',
+  'Capteurs de parking',
+  'Apple CarPlay / Android Auto',
+  'Chargeur USB',
+];
+
+export const VEHICLE_SERVICE_OPTIONS = [
+  'Assurance tous risques',
+  'Assistance 24h',
+  'Kilométrage illimité',
+  'Livraison à l’aéroport',
+  'Livraison à domicile',
+  'Chauffeur disponible',
+  'Siège enfant',
+  'Porte-vélo',
+];
+
+export const RENTAL_AVAILABILITY_LABEL: Record<string, string> = {
+  available: 'Disponible',
+  rented: 'En location',
+  maintenance: 'En maintenance',
+  on_request: 'Sur demande',
+};
+
+export const RENTAL_AVAILABILITY_CLASS: Record<string, string> = {
+  available: 'bg-primary/12 text-primary',
+  rented: 'bg-warning/15 text-warning',
+  maintenance: 'bg-destructive/12 text-destructive',
+  on_request: 'bg-muted text-muted-foreground',
+};
+
 export const SECRET_QUESTIONS = [
   'Quel est le nom de votre premier animal de compagnie ?',
   'Quelle est votre ville de naissance ?',

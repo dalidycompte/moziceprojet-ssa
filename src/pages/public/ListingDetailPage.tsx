@@ -10,6 +10,7 @@ import {
   Clock,
   Eye,
   FileText,
+  Fuel,
   Gauge,
   Heart,
   ImageOff,
@@ -41,7 +42,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
-import { CATEGORY_LABEL, CATEGORY_PATH } from '@/lib/constants';
+import { CATEGORY_LABEL, CATEGORY_PATH, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import {
   formatCurrency,
   formatDate,
@@ -208,28 +209,50 @@ function StayBlock({ listing }: { listing: ListingDetail }) {
 }
 
 function CarBlock({ listing }: { listing: ListingDetail }) {
+  const availabilityKey = listing.rental_availability ?? 'available';
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge className={RENTAL_AVAILABILITY_CLASS[availabilityKey] ?? RENTAL_AVAILABILITY_CLASS.available}>
+          {RENTAL_AVAILABILITY_LABEL[availabilityKey] ?? 'Disponible'}
+        </Badge>
+        <span className="text-xs text-pretty text-muted-foreground">
+          {availabilityKey === 'available'
+            ? 'Ce véhicule peut être réservé dès maintenant auprès de l’agence.'
+            : availabilityKey === 'rented'
+              ? 'Ce véhicule est actuellement en location. Contactez l’agence pour la prochaine disponibilité.'
+              : availabilityKey === 'maintenance'
+                ? 'Ce véhicule est momentanément en maintenance. Contactez l’agence pour plus d’informations.'
+                : 'La disponibilité de ce véhicule est confirmée sur demande auprès de l’agence.'}
+        </span>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <InfoTile icon={Car} label="Marque" value={listing.vehicle_brand ?? '—'} />
         <InfoTile icon={Car} label="Modèle" value={listing.vehicle_model ?? '—'} />
         <InfoTile icon={Calendar} label="Année" value={listing.vehicle_year ? String(listing.vehicle_year) : '—'} />
+        <InfoTile icon={Car} label="Carrosserie" value={listing.vehicle_body_type ?? '—'} />
         <InfoTile icon={Users} label="Places" value={listing.seats ? String(listing.seats) : '—'} />
-        <InfoTile icon={Gauge} label="Transmission" value={listing.transmission ?? '—'} />
+        <InfoTile icon={Fuel} label="Carburant" value={listing.fuel_type ?? '—'} />
+        <InfoTile icon={Gauge} label="Boîte de vitesse" value={listing.transmission ?? '—'} />
         <InfoTile icon={UserCheck} label="Avec chauffeur" value={listing.with_driver ? 'Oui' : 'Non'} />
       </div>
       {listing.conditions && <TextRow icon={FileText} label="Conditions de location" value={listing.conditions} />}
+      {listing.opening_hours && <TextRow icon={Clock} label="Horaires de l’agence" value={listing.opening_hours} />}
     </div>
   );
 }
 
 function PriceGrid({ listing }: { listing: ListingDetail }) {
-  const rows = PRICE_FIELDS.filter((field) => listing[field.key] !== null && listing[field.key] !== undefined);
+  const fields =
+    listing.category === 'car_rental'
+      ? PRICE_FIELDS.filter((field) => ['price_hour', 'price_day', 'price_week'].includes(field.key))
+      : PRICE_FIELDS;
+  const rows = fields.filter((field) => listing[field.key] !== null && listing[field.key] !== undefined);
   if (rows.length === 0) return null;
 
   return (
     <div>
-      <h3 className="text-sm font-semibold">Tarifs</h3>
+      <h3 className="text-sm font-semibold">{listing.category === 'car_rental' ? 'Tarifs de location' : 'Tarifs'}</h3>
       <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3">
         {rows.map((field) => (
           <div key={field.key} className="rounded-md border border-border bg-card p-3">

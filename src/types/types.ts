@@ -60,6 +60,9 @@ export interface ListingCardData {
   vehicle_brand: string | null;
   vehicle_model: string | null;
   vehicle_year: number | null;
+  fuel_type: string | null;
+  vehicle_body_type: string | null;
+  rental_availability: string;
   created_at: string;
   business_name: string | null;
   image_url: string | null;

@@ -23,6 +23,9 @@ import AdminUsersPage from '@/pages/admin/AdminUsersPage';
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
+import { useAuth } from '@/contexts/AuthContext';
+import CarRentalListingsPage from '@/pages/pro/CarRentalListingsPage';
+import CarRentalOverviewPage from '@/pages/pro/CarRentalOverviewPage';
 import ProGalleryPage from '@/pages/pro/ProGalleryPage';
 import ProListingFormPage from '@/pages/pro/ProListingFormPage';
 import ProListingsPage from '@/pages/pro/ProListingsPage';
@@ -45,6 +48,16 @@ import NearbyPage from '@/pages/public/NearbyPage';
 import PricingPage from '@/pages/public/PricingPage';
 import SearchPage from '@/pages/public/SearchPage';
 import VideosPage from '@/pages/public/VideosPage';
+
+function ProOverviewRoute() {
+  const { profile } = useAuth();
+  return profile?.account_type === 'car_rental' ? <CarRentalOverviewPage /> : <ProOverviewPage />;
+}
+
+function ProListingsRoute() {
+  const { profile } = useAuth();
+  return profile?.account_type === 'car_rental' ? <CarRentalListingsPage /> : <ProListingsPage />;
+}
 
 const App: React.FC = () => {
   return (
@@ -82,9 +95,9 @@ const App: React.FC = () => {
                 </RoleGuard>
               }
             >
-              <Route index element={<ProOverviewPage />} />
+              <Route index element={<ProOverviewRoute />} />
               <Route path="profile" element={<ProProfilePage />} />
-              <Route path="listings" element={<ProListingsPage />} />
+              <Route path="listings" element={<ProListingsRoute />} />
               <Route path="listings/new" element={<ProListingFormPage />} />
               <Route path="listings/:id/edit" element={<ProListingFormPage />} />
               <Route path="gallery" element={<ProGalleryPage />} />

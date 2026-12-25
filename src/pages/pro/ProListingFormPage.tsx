@@ -26,7 +26,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { DraftIndicator } from '@/components/common/DraftIndicator';
 import { useFormDraft, readDraft } from '@/hooks/use-form-draft';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { ACCOUNT_TYPES, AMENITY_OPTIONS, CATEGORY_LABEL, SERVICE_OPTIONS, TRANSMISSION_OPTIONS } from '@/lib/constants';
+import { CarRentalListingForm, type CarRentalFormState } from '@/components/pro/CarRentalListingForm';
+import { ACCOUNT_TYPES, AMENITY_OPTIONS, CATEGORY_LABEL, SERVICE_OPTIONS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
   createDish,
@@ -74,6 +75,9 @@ interface FormState {
   vehicleBrand: string;
   vehicleModel: string;
   vehicleYear: string;
+  vehicleBodyType: string;
+  fuelType: string;
+  rentalAvailability: string;
   transmission: string;
   withDriver: boolean;
   driverPrice: string;
@@ -119,6 +123,9 @@ const EMPTY_FORM: FormState = {
   vehicleBrand: '',
   vehicleModel: '',
   vehicleYear: '',
+  vehicleBodyType: '',
+  fuelType: '',
+  rentalAvailability: 'available',
   transmission: '',
   withDriver: false,
   driverPrice: '',
@@ -187,10 +194,34 @@ function fromListing(listing: Listing): FormState {
     vehicleBrand: listing.vehicle_brand ?? '',
     vehicleModel: listing.vehicle_model ?? '',
     vehicleYear: listing.vehicle_year === null ? '' : String(listing.vehicle_year),
+    vehicleBodyType: listing.vehicle_body_type ?? '',
+    fuelType: listing.fuel_type ?? '',
+    rentalAvailability: listing.rental_availability ?? 'available',
     transmission: listing.transmission ?? '',
     withDriver: Boolean(listing.with_driver),
     driverPrice: conditions.price,
     isActive: listing.status === 'published' || listing.status === 'pending',
+  };
+}
+
+function toCarRentalForm(form: FormState): CarRentalFormState {
+  return {
+    vehicleBrand: form.vehicleBrand,
+    vehicleModel: form.vehicleModel,
+    vehicleYear: form.vehicleYear,
+    vehicleBodyType: form.vehicleBodyType,
+    fuelType: form.fuelType,
+    transmission: form.transmission,
+    seats: form.seats,
+    priceHour: form.priceHour,
+    priceDay: form.priceDay,
+    priceWeek: form.priceWeek,
+    withDriver: form.withDriver,
+    driverPrice: form.driverPrice,
+    rentalAvailability: form.rentalAvailability,
+    amenities: form.amenities,
+    services: form.services,
+    conditions: form.conditions,
   };
 }
 
@@ -442,6 +473,25 @@ export default function ProListingFormPage() {
     if (!form.latitude.trim() || !form.longitude.trim()) {
       nextErrors.location = 'Capturez la position de votre établissement avant de publier.';
     }
+    if (isCarRental) {
+      if (!form.vehicleBrand.trim()) nextErrors.vehicleBrand = 'La marque du véhicule est obligatoire.';
+      if (!form.vehicleModel.trim()) nextErrors.vehicleModel = 'Le modèle du véhicule est obligatoire.';
+      const year = toInt(form.vehicleYear);
+      if (year === null || year < 1950 || year > 2100) {
+        nextErrors.vehicleYear = 'Indiquez une année valide (1950 à 2100).';
+      }
+      const seats = toInt(form.seats);
+      if (seats === null || seats < 1 || seats > 60) {
+        nextErrors.seats = 'Indiquez un nombre de places valide (1 à 60).';
+      }
+      const hasRentalPrice =
+        String(form.priceHour).trim() !== '' ||
+        String(form.priceDay).trim() !== '' ||
+        String(form.priceWeek).trim() !== '';
+      if (!hasRentalPrice) {
+        nextErrors.price = 'Renseignez au moins un tarif de location : par heure, par jour ou par semaine.';
+      }
+    }
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -478,21 +528,24 @@ export default function ProListingFormPage() {
         longitude: toNumber(form.longitude),
         price_hour: toNumber(form.priceHour),
         price_day: toNumber(form.priceDay),
-        price_night: toNumber(form.priceNight),
+        price_night: isCarRental ? null : toNumber(form.priceNight),
         price_week: toNumber(form.priceWeek),
-        price_month: toNumber(form.priceMonth),
-        price_sejour: toNumber(form.priceSejour),
+        price_month: isCarRental ? null : toNumber(form.priceMonth),
+        price_sejour: isCarRental ? null : toNumber(form.priceSejour),
         currency: form.currency,
         bedrooms: isLodging ? toInt(form.bedrooms) : null,
         bathrooms: isLodging ? toInt(form.bathrooms) : null,
         seats: isRestaurant || isCarRental ? toInt(form.seats) : null,
-        amenities: isLodging ? form.amenities : [],
-        services: isLodging ? form.services : [],
+        amenities: isLodging || isCarRental ? form.amenities : [],
+        services: isLodging || isCarRental ? form.services : [],
         conditions: conditions || null,
         opening_hours: isRestaurant ? form.openingHours.trim() || null : null,
         vehicle_brand: isCarRental ? form.vehicleBrand.trim() || null : null,
         vehicle_model: isCarRental ? form.vehicleModel.trim() || null : null,
         vehicle_year: isCarRental ? toInt(form.vehicleYear) : null,
+        vehicle_body_type: isCarRental ? form.vehicleBodyType || null : null,
+        fuel_type: isCarRental ? form.fuelType || null : null,
+        rental_availability: isCarRental ? form.rentalAvailability || 'available' : 'available',
         transmission: isCarRental ? form.transmission || null : null,
         with_driver: isCarRental ? form.withDriver : null,
         status: form.isActive ? 'pending' : 'draft',
@@ -578,12 +631,22 @@ export default function ProListingFormPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-balance md:text-2xl">
-            {isEdit ? "Modifier l'annonce" : 'Nouvelle annonce'}
+            {isCarRental
+              ? isEdit
+                ? 'Modifier le véhicule'
+                : 'Ajouter un véhicule à la flotte'
+              : isEdit
+                ? "Modifier l'annonce"
+                : 'Nouvelle annonce'}
           </h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            {isEdit
-              ? 'Mettez à jour les informations de votre annonce. Toute modification repasse par la validation.'
-              : 'Décrivez votre offre avec précision pour attirer les bons clients.'}
+            {isCarRental
+              ? isEdit
+                ? 'Mettez à jour les caractéristiques, les tarifs et la disponibilité du véhicule. Toute modification repasse par la validation.'
+                : 'Renseignez le véhicule, ses tarifs de location et ses conditions pour le proposer aux clients Mozice.'
+              : isEdit
+                ? 'Mettez à jour les informations de votre annonce. Toute modification repasse par la validation.'
+                : 'Décrivez votre offre avec précision pour attirer les bons clients.'}
           </p>
           <DraftIndicator status={draft.status} savedAt={draft.savedAt} className="mt-2" />
         </div>
@@ -680,7 +743,9 @@ export default function ProListingFormPage() {
           <CardContent>
             <ImageUploader userId={user?.id ?? ''} images={images} onChange={setImages} max={8} />
             <p className="mt-2 text-[11px] text-pretty text-muted-foreground">
-              La première photo sert de photo de couverture dans les résultats de recherche.
+              {isCarRental
+                ? 'Ajoutez des photos nettes du véhicule (avant, arrière, intérieur). La première sert de couverture dans les résultats.'
+                : 'La première photo sert de photo de couverture dans les résultats de recherche.'}
             </p>
           </CardContent>
         </Card>
@@ -776,7 +841,7 @@ export default function ProListingFormPage() {
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    Position de l'établissement
+                    {isCarRental ? "Point de prise en charge du véhicule" : "Position de l'établissement"}
                   </p>
                   <p className="mt-1 text-[11px] text-pretty text-muted-foreground">
                     La position est détectée automatiquement par le GPS de votre appareil. Vous devez être
@@ -852,6 +917,7 @@ export default function ProListingFormPage() {
           </CardContent>
         </Card>
 
+        {!isCarRental && (
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Tarifs</CardTitle>
@@ -897,6 +963,8 @@ export default function ProListingFormPage() {
             )}
           </CardContent>
         </Card>
+
+        )}
 
         {isLodging && (
           <Card className="border-border shadow-card">
@@ -1060,120 +1128,12 @@ export default function ProListingFormPage() {
         )}
 
         {isCarRental && (
-          <Card className="border-border shadow-card">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Véhicule</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-brand">Marque</Label>
-                  <Input
-                    id="listing-brand"
-                    value={form.vehicleBrand}
-                    onChange={(event) => update('vehicleBrand', event.target.value)}
-                    placeholder="Ex. Toyota"
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-model">Modèle</Label>
-                  <Input
-                    id="listing-model"
-                    value={form.vehicleModel}
-                    onChange={(event) => update('vehicleModel', event.target.value)}
-                    placeholder="Ex. Corolla"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-year">Année</Label>
-                  <Input
-                    id="listing-year"
-                    type="number"
-                    min="1950"
-                    max="2100"
-                    value={form.vehicleYear}
-                    onChange={(event) => update('vehicleYear', event.target.value)}
-                    placeholder="2022"
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-seats-car">Places</Label>
-                  <Input
-                    id="listing-seats-car"
-                    type="number"
-                    min="1"
-                    value={form.seats}
-                    onChange={(event) => update('seats', event.target.value)}
-                    placeholder="5"
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label>Transmission</Label>
-                  <Select
-                    value={form.transmission || 'none'}
-                    onValueChange={(value) => update('transmission', value === 'none' ? '' : value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choisir" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Non précisée</SelectItem>
-                      {TRANSMISSION_OPTIONS.map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Avec chauffeur</p>
-                  <p className="text-[11px] text-muted-foreground">Proposez la location avec un conducteur.</p>
-                </div>
-                <Switch
-                  checked={form.withDriver}
-                  onCheckedChange={(checked) => update('withDriver', checked)}
-                  aria-label="Location avec chauffeur"
-                />
-              </div>
-
-              {form.withDriver && (
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-driver-price">Prix avec chauffeur (par jour)</Label>
-                  <Input
-                    id="listing-driver-price"
-                    type="number"
-                    min="0"
-                    step="any"
-                    inputMode="decimal"
-                    value={form.driverPrice}
-                    onChange={(event) => update('driverPrice', event.target.value)}
-                    placeholder="0"
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Ce supplément est ajouté aux conditions de location de l'annonce.
-                  </p>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="listing-conditions-car">Conditions de location</Label>
-                <Textarea
-                  id="listing-conditions-car"
-                  value={form.conditions}
-                  onChange={(event) => update('conditions', event.target.value)}
-                  rows={3}
-                  placeholder="Ex. Permis de plus de 2 ans, caution, kilométrage inclus."
-                />
-              </div>
-            </CardContent>
-          </Card>
+          <CarRentalListingForm
+            value={toCarRentalForm(form)}
+            currency={form.currency}
+            errors={errors}
+            onChange={(key, next) => update(key, next)}
+          />
         )}
 
         <Card className="border-border shadow-card">
@@ -1198,6 +1158,7 @@ export default function ProListingFormPage() {
               <Badge className="bg-muted text-muted-foreground">Catégorie : {CATEGORY_LABEL[form.category]}</Badge>
               <span>{images.length} photo(s)</span>
               {isRestaurant && <span>· {dishDrafts.length} plat(s)</span>}
+              {isCarRental && form.vehicleBrand && <span>· {form.vehicleBrand} {form.vehicleModel}</span>}
             </div>
           </CardContent>
         </Card>

@@ -22,7 +22,8 @@ import {
 import type { Conversation, Message } from '@/types/types';
 
 export default function ProMessagesPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const isCarRental = profile?.account_type === 'car_rental';
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [summaries, setSummaries] = useState<Message[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -188,9 +189,11 @@ export default function ProMessagesPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-balance md:text-2xl">Messagerie</h1>
+          <h1 className="text-xl font-bold text-balance md:text-2xl">{isCarRental ? 'Demandes de location' : 'Messagerie'}</h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            Répondez rapidement aux demandes de vos clients pour convertir plus de réservations.
+            {isCarRental
+              ? 'Répondez rapidement aux demandes de location : précisez la disponibilité, le tarif et les documents demandés.'
+              : 'Répondez rapidement aux demandes de vos clients pour convertir plus de réservations.'}
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-2 md:flex-row">
@@ -213,7 +216,7 @@ export default function ProMessagesPage() {
       {conversations.length === 0 ? (
         <EmptyState
           title="Aucune conversation"
-          description="Les clients qui vous contactent depuis vos annonces apparaîtront ici."
+          description={isCarRental ? 'Les clients qui vous contactent au sujet d’un véhicule apparaîtront ici.' : 'Les clients qui vous contactent depuis vos annonces apparaîtront ici.'}
           icon={MessageSquare}
           action={
             <Button asChild variant="outline">

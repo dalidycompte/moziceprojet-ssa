@@ -1,8 +1,8 @@
-import { BadgeCheck, Heart, MapPin, Star } from 'lucide-react';
+import { BadgeCheck, Cog, Fuel, Heart, MapPin, Star, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CATEGORY_LABEL } from '@/lib/constants';
+import { CATEGORY_LABEL, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import { formatCurrency, primaryPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ListingCardData } from '@/types/types';
@@ -15,7 +15,17 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, isFavorite, onToggleFavorite, className }: ListingCardProps) {
-  const price = primaryPrice(listing);
+  const isCarRental = listing.category === 'car_rental';
+  const rentalPrice = isCarRental
+    ? listing.price_day
+      ? { amount: listing.price_day, unit: '/ jour' }
+      : listing.price_hour
+        ? { amount: listing.price_hour, unit: '/ heure' }
+        : listing.price_week
+          ? { amount: listing.price_week, unit: '/ semaine' }
+          : { amount: null as number | null, unit: '' }
+    : null;
+  const price = rentalPrice ?? primaryPrice(listing);
   const meta =
     listing.category === 'car_rental'
       ? [listing.vehicle_brand, listing.vehicle_model, listing.vehicle_year].filter(Boolean).join(' ')
@@ -55,9 +65,21 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
             </div>
           )}
         </Link>
-        <Badge className="absolute left-2 top-2 rounded-md bg-card/95 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur">
-          {CATEGORY_LABEL[listing.category]}
-        </Badge>
+        <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
+          <Badge className="rounded-md bg-card/95 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur">
+            {CATEGORY_LABEL[listing.category]}
+          </Badge>
+          {isCarRental && (
+            <Badge
+              className={cn(
+                'rounded-md text-[11px] font-semibold shadow-sm backdrop-blur',
+                RENTAL_AVAILABILITY_CLASS[listing.rental_availability] ?? RENTAL_AVAILABILITY_CLASS.available,
+              )}
+            >
+              {RENTAL_AVAILABILITY_LABEL[listing.rental_availability] ?? 'Disponible'}
+            </Badge>
+          )}
+        </div>
         {price.amount !== null && (
           <span className="absolute right-2 top-2 rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm">
             {formatCurrency(price.amount, listing.currency)}
@@ -105,12 +127,38 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
           </span>
         </div>
 
-        <p className="truncate text-xs text-muted-foreground">{meta || listing.business_name || '—'}</p>
+        {isCarRental ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            {listing.seats ? (
+              <span className="inline-flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {listing.seats} places
+              </span>
+            ) : null}
+            {listing.fuel_type ? (
+              <span className="inline-flex items-center gap-1">
+                <Fuel className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {listing.fuel_type}
+              </span>
+            ) : null}
+            {listing.transmission ? (
+              <span className="inline-flex items-center gap-1">
+                <Cog className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {listing.transmission}
+              </span>
+            ) : null}
+            {!listing.seats && !listing.fuel_type && !listing.transmission ? (
+              <span className="truncate">{meta || 'Véhicule à confirmer'}</span>
+            ) : null}
+          </div>
+        ) : (
+          <p className="truncate text-xs text-muted-foreground">{meta || listing.business_name || '—'}</p>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
           <span className="truncate text-xs text-muted-foreground">{listing.business_name ?? 'Mozice'}</span>
           <Button asChild size="sm" variant="secondary" className="shrink-0">
-            <Link to={`/listing/${listing.id}`}>Détails</Link>
+            <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
           </Button>
         </div>
       </div>

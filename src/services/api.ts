@@ -35,7 +35,8 @@ const CARD_COLUMNS = `
   id, business_id, title, category, city, district,
   price_hour, price_day, price_night, price_week, price_month, price_sejour, currency,
   rating_avg, reviews_count, views_count, is_verified, is_sponsored,
-  bedrooms, bathrooms, seats, transmission, vehicle_brand, vehicle_model, vehicle_year, created_at,
+  bedrooms, bathrooms, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
+  fuel_type, vehicle_body_type, rental_availability, created_at,
   businesses!listings_business_id_fkey(name),
   listing_images!listing_images_listing_id_fkey(url, sort_order)
 `;
@@ -74,6 +75,9 @@ function toCard(row: RawCard): ListingCardData {
     vehicle_brand: (row.vehicle_brand as string) ?? null,
     vehicle_model: (row.vehicle_model as string) ?? null,
     vehicle_year: row.vehicle_year as number | null,
+    fuel_type: (row.fuel_type as string) ?? null,
+    vehicle_body_type: (row.vehicle_body_type as string) ?? null,
+    rental_availability: (row.rental_availability as string) ?? 'available',
     created_at: row.created_at as string,
     business_name: row.businesses?.name ?? null,
     image_url: images[0]?.url ?? null,
@@ -131,7 +135,7 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
     const term = filters.query.replace(/[%,()*]/g, ' ').trim();
     if (term) {
       query = query.or(
-        `title.ilike.%${term}%,description.ilike.%${term}%,city.ilike.%${term}%,district.ilike.%${term}%`,
+        `title.ilike.%${term}%,description.ilike.%${term}%,city.ilike.%${term}%,district.ilike.%${term}%,vehicle_brand.ilike.%${term}%,vehicle_model.ilike.%${term}%`,
       );
     }
   }

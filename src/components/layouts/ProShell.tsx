@@ -35,12 +35,23 @@ const NAV: DashboardNavItem[] = [
 
 export function ProShell() {
   const { profile } = useAuth();
+  const isCarRental = profile?.account_type === 'car_rental';
+  const navItems = isCarRental
+    ? NAV.map((item) => {
+        if (item.path === '/pro/profile') return { ...item, label: "Profil de l'agence" };
+        if (item.path === '/pro/listings') return { ...item, label: 'Ma flotte de véhicules' };
+        if (item.path === '/pro/listings/new') return { ...item, label: 'Ajouter un véhicule' };
+        if (item.path === '/pro/messages') return { ...item, label: 'Demandes de location' };
+        if (item.path === '/pro/reviews') return { ...item, label: 'Avis clients' };
+        return item;
+      })
+    : NAV;
   return (
     <DashboardLayout
-      navItems={NAV}
+      navItems={navItems}
       spaceLabel="Espace Partenaire"
       spaceName="Mozice Pro"
-      subtitle={profile?.email ?? undefined}
+      subtitle={isCarRental ? `Agence de location — ${profile?.email ?? ''}` : (profile?.email ?? undefined)}
       breadcrumb="Espace professionnel"
     >
       <Outlet />
