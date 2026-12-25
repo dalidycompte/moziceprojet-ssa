@@ -9,9 +9,10 @@ interface RoleGuardProps {
 export function RoleGuard({ children, require }: RoleGuardProps) {
   const { user, profile, loading } = useAuth();
 
-  // Tant que la session est restaurée mais que le profil n'est pas encore connu
-  // (cas d'une actualisation de page), on attend : ne jamais rediriger trop tôt.
-  if (loading || (user && profile === null)) {
+  // `loading` couvre la restauration de session ET le chargement du profil
+  // (voir AuthContext) : tant qu'il est vrai, on attend, on ne redirige jamais
+  // trop tôt. C'est ce qui empêchait la page de rester en place après actualisation.
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-border border-t-primary" />

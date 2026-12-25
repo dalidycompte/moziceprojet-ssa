@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/db/supabase';
 import { fetchProfile } from '@/services/api';
 import type { AccountType, Profile } from '@/types/types';
@@ -73,6 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const profileLoadedForRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         try {
           const currentProfile = await fetchProfile(currentUser.id);
-          if (active) setProfile(currentProfile);
+          if (active) {
+            profileLoadedForRef.current = currentUser.id;
+            setProfile(currentProfile);
+          }
         } catch (error) {
           console.error('Profile load failed', (error as Error).message);
         }
@@ -121,18 +126,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      profileLoadedForRef.current = null;
+      setProfileLoading(false);
       return;
     }
     // Pendant le chargement initial, le premier effet s'occupe déjà du profil :
     // on évite une double requête et un état « profil vide » transitoire.
     if (loading) return;
+    // Profil déjà connu pour cet utilisateur (chargement initial ou refresh
+    // de token) : ne pas recharger, et surtout ne pas rester en chargement.
+    if (profileLoadedForRef.current === user.id) return;
     let active = true;
+    setProfileLoading(true);
     fetchProfile(user.id)
       .then((data) => {
-        if (active) setProfile(data);
+        if (active) {
+          profileLoadedForRef.current = user.id;
+          setProfile(data);
+        }
       })
       .catch((error: Error) => {
         console.error('Profile load failed', error.message);
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
       });
     return () => {
       active = false;
@@ -145,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const data = await fetchProfile(user.id);
+    profileLoadedForRef.current = user.id;
     setProfile(data);
   }, [user]);
 
@@ -245,7 +263,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextType = {
     user,
     profile,
-    loading,
+    // `loading` couvre la restauration de session ET le chargement du profil
+    // (y compris après une connexion). Les gardes attendent donc toujours que
+    // le profil soit connu — ou confirmé absent — avant de rediriger.
+    loading: loading || profileLoading,
     isAdmin: profile?.role === 'admin',
     isPro: Boolean(profile?.account_type) || profile?.role === 'admin',
     signIn,
