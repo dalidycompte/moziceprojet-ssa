@@ -77,18 +77,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
 
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => {
+    // Le chargement ne se termine qu'une fois la session restaurée ET le profil
+    // connu (ou confirmé absent). Sinon, après une actualisation, les gardes de
+    // routes voient un profil encore vide et redirigent à tort vers l'inscription.
+    (async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (!active) return;
-        setUser(session?.user ?? null);
-      })
-      .catch((error: Error) => {
-        console.error('Session restoration failed', error.message);
-      })
-      .finally(() => {
+        const currentUser = session?.user ?? null;
+        setUser(currentUser);
+        if (!currentUser) {
+          setProfile(null);
+          return;
+        }
+        try {
+          const currentProfile = await fetchProfile(currentUser.id);
+          if (active) setProfile(currentProfile);
+        } catch (error) {
+          console.error('Profile load failed', (error as Error).message);
+        }
+      } catch (error) {
+        console.error('Session restoration failed', (error as Error).message);
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
 
     const {
       data: { subscription },
@@ -108,6 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       return;
     }
+    // Pendant le chargement initial, le premier effet s'occupe déjà du profil :
+    // on évite une double requête et un état « profil vide » transitoire.
+    if (loading) return;
     let active = true;
     fetchProfile(user.id)
       .then((data) => {
@@ -119,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, loading]);
 
   const refreshProfile = useCallback(async () => {
     if (!user) {

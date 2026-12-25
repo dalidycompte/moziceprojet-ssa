@@ -9,7 +9,9 @@ interface RoleGuardProps {
 export function RoleGuard({ children, require }: RoleGuardProps) {
   const { user, profile, loading } = useAuth();
 
-  if (loading) {
+  // Tant que la session est restaurée mais que le profil n'est pas encore connu
+  // (cas d'une actualisation de page), on attend : ne jamais rediriger trop tôt.
+  if (loading || (user && profile === null)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-border border-t-primary" />
@@ -17,7 +19,7 @@ export function RoleGuard({ children, require }: RoleGuardProps) {
     );
   }
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: window.location.pathname }} />;
 
   if (require === 'admin' && profile?.role !== 'admin') {
     return <Navigate to="/" replace />;
