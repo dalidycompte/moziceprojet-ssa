@@ -109,7 +109,6 @@ interface PlanForm {
   trialDays: string;
   isActive: boolean;
   chariowProductId: string;
-  chariowCheckoutUrl: string;
 }
 
 const EMPTY_PLAN_FORM: PlanForm = {
@@ -121,7 +120,6 @@ const EMPTY_PLAN_FORM: PlanForm = {
   trialDays: '14',
   isActive: true,
   chariowProductId: '',
-  chariowCheckoutUrl: '',
 };
 
 function maskLicense(value: string | null | undefined): string {
@@ -291,7 +289,6 @@ export default function AdminSubscriptionsPage() {
       trialDays: String(plan.trial_days),
       isActive: plan.is_active,
       chariowProductId: plan.chariow_product_id ?? '',
-      chariowCheckoutUrl: plan.chariow_checkout_url ?? '',
     });
     setPlanDialogOpen(true);
   };
@@ -317,7 +314,6 @@ export default function AdminSubscriptionsPage() {
         trial_days: Math.max(0, Number(planForm.trialDays) || 0),
         is_active: planForm.isActive,
         chariow_product_id: planForm.chariowProductId.trim() || null,
-        chariow_checkout_url: planForm.chariowCheckoutUrl.trim() || null,
       };
 
       if (editingPlan) {
@@ -1006,19 +1002,10 @@ export default function AdminSubscriptionsPage() {
                 id="plan-chariow-product"
                 value={planForm.chariowProductId}
                 onChange={(event) => setPlanForm((form) => ({ ...form, chariowProductId: event.target.value }))}
-                placeholder="prod_xxxxxxxx"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="plan-chariow-url">URL de paiement Chariow</Label>
-              <Input
-                id="plan-chariow-url"
-                value={planForm.chariowCheckoutUrl}
-                onChange={(event) => setPlanForm((form) => ({ ...form, chariowCheckoutUrl: event.target.value }))}
-                placeholder="https://checkout.chariow.com/..."
+                placeholder="prd_xxxxxxxx"
               />
               <p className="text-[11px] text-muted-foreground">
-                Utilisée par la fonction serveur pour ouvrir le paiement. La clé API Chariow reste stockée côté serveur.
+                Identifiant du produit publié dans Chariow (type licence). Le paiement démarre automatiquement via l'API Chariow ; la clé API reste stockée côté serveur.
               </p>
             </div>
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
