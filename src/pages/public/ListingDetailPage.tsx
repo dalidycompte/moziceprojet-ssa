@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
   Eye,
   FileText,
   Fuel,
@@ -44,6 +45,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { CATEGORY_LABEL, CATEGORY_PATH, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import {
+  directionsUrl,
   formatCurrency,
   formatDate,
   mapsDirectionsEmbedUrl,
@@ -508,6 +510,7 @@ export default function ListingDetailPage() {
       return;
     }
 
+    setManualOpen(true);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -746,16 +749,28 @@ export default function ListingDetailPage() {
                   <span className="min-w-0">{addressText}</span>
                 </p>
               </div>
-              <Button
-                type="button"
-                onClick={handleDirections}
-                disabled={locating}
-                variant={routeOrigin ? 'outline' : 'default'}
-                className="min-h-11 shrink-0 gap-2"
-              >
-                {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
-                {locating ? 'Localisation…' : routeOrigin ? 'Masquer l’itinéraire' : 'Itinéraire'}
-              </Button>
+              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                <Button
+                  type="button"
+                  onClick={handleDirections}
+                  disabled={locating}
+                  variant={routeOrigin ? 'outline' : 'default'}
+                  className="min-h-11 gap-2"
+                >
+                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
+                  {locating ? 'Localisation…' : routeOrigin ? 'Masquer l’itinéraire' : 'Itinéraire'}
+                </Button>
+                <Button asChild variant="outline" className="min-h-11 gap-2">
+                  <a
+                    href={directionsUrl({ lat: listing.latitude, lng: listing.longitude, query: mapQuery })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Ouvrir dans Google Maps
+                  </a>
+                </Button>
+              </div>
             </div>
             {routeOrigin && (
               <p className="flex items-center gap-1.5 border-t border-border bg-primary/5 px-4 py-2 text-xs font-medium text-primary md:px-6">
