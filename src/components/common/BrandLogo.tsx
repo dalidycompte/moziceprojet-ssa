@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 export function BrandLogo({ className }: { className?: string }) {
   return (
     <img
-      src="/images/logo/mozice-logo.png"
+      src={`${import.meta.env.BASE_URL}images/logo/mozice-logo.png`}
       alt="Mozice"
       width={1629}
       height={573}
@@ -21,7 +21,7 @@ export function BrandLogo({ className }: { className?: string }) {
 export function BrandMark({ className }: { className?: string }) {
   return (
     <img
-      src="/images/logo/mozice-mark.png"
+      src={`${import.meta.env.BASE_URL}images/logo/mozice-mark.png`}
       alt=""
       aria-hidden="true"
       width={592}
