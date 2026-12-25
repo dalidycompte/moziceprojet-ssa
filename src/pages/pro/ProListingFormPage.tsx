@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, Loader2, LocateFixed, MapPin, Pencil, Plus, Save, Trash2, UtensilsCrossed } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, LocateFixed, MapPin, Pencil, Plus, Save, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -28,6 +28,7 @@ import { useFormDraft, readDraft } from '@/hooks/use-form-draft';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { CarRentalListingForm, type CarRentalFormState } from '@/components/pro/CarRentalListingForm';
 import { ACCOUNT_TYPES, AMENITY_OPTIONS, CATEGORY_LABEL, SERVICE_OPTIONS } from '@/lib/constants';
+import { generateListingDescription } from '@/lib/description-generator';
 import { cn } from '@/lib/utils';
 import {
   createDish,
@@ -723,7 +724,46 @@ export default function ProListingFormPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="listing-description">Description *</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="listing-description">Description *</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    const generated = generateListingDescription({
+                      category: form.category,
+                      title: form.title,
+                      city: form.city,
+                      district: form.district,
+                      bedrooms: form.bedrooms,
+                      bathrooms: form.bathrooms,
+                      seats: form.seats,
+                      amenities: form.amenities,
+                      services: form.services,
+                      vehicleBrand: form.vehicleBrand,
+                      vehicleModel: form.vehicleModel,
+                      vehicleYear: form.vehicleYear,
+                      vehicleBodyType: form.vehicleBodyType,
+                      fuelType: form.fuelType,
+                      transmission: form.transmission,
+                      withDriver: form.withDriver,
+                      priceDay: form.priceDay,
+                      priceNight: form.priceNight,
+                      priceSejour: form.priceSejour,
+                      currency: form.currency,
+                      openingHours: form.openingHours,
+                    });
+                    update('description', generated);
+                    setErrors((current) => ({ ...current, description: undefined }));
+                    toast.success(form.description.trim() ? 'Nouvelle description générée' : 'Description générée');
+                  }}
+                >
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  {form.description.trim() ? 'Générer une autre description' : 'Générer une description'}
+                </Button>
+              </div>
               <Textarea
                 id="listing-description"
                 value={form.description}
@@ -733,6 +773,9 @@ export default function ProListingFormPage() {
                 aria-invalid={Boolean(errors.description)}
                 className={errors.description ? 'border-destructive' : undefined}
               />
+              <p className="text-[11px] text-muted-foreground">
+                Pas d’idée ? Cliquez sur le bouton pour générer une description adaptée à votre activité — recliquez pour en obtenir une autre, puis ajustez le texte si besoin.
+              </p>
               {errors.description && <p className="text-xs text-destructive">{errors.description}</p>}
             </div>
           </CardContent>
