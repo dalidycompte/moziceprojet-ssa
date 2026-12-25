@@ -1,4 +1,5 @@
 import { AlertCircle, Car, Check, Fuel, Plus, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,6 +15,7 @@ import {
   TRANSMISSION_OPTIONS,
   VEHICLE_AMENITY_OPTIONS,
   VEHICLE_BODY_TYPE_OPTIONS,
+  VEHICLE_BRAND_OPTIONS,
   VEHICLE_SERVICE_OPTIONS,
 } from '@/lib/constants';
 import { cn } from '@/lib/utils';
@@ -133,6 +135,27 @@ export function CarRentalListingForm({ value, currency, onChange, errors = {} }:
       customConditions.filter((_, position) => position !== index),
     );
 
+  const [customBrand, setCustomBrand] = useState('');
+  const brandFromList = VEHICLE_BRAND_OPTIONS.includes(value.vehicleBrand);
+  const brandSelectValue = !value.vehicleBrand ? 'none' : brandFromList ? value.vehicleBrand : '__custom__';
+
+  useEffect(() => {
+    if (value.vehicleBrand && !brandFromList) setCustomBrand(value.vehicleBrand);
+  }, [value.vehicleBrand, brandFromList]);
+
+  const handleBrandSelect = (next: string) => {
+    if (next === 'none') {
+      setCustomBrand('');
+      onChange('vehicleBrand', '');
+    } else if (next === '__custom__') {
+      setCustomBrand('');
+      onChange('vehicleBrand', '');
+    } else {
+      setCustomBrand('');
+      onChange('vehicleBrand', next);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <Card className="border-border shadow-card">
@@ -150,14 +173,39 @@ export function CarRentalListingForm({ value, currency, onChange, errors = {} }:
           <div className="grid gap-4 md:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <Label htmlFor="vehicle-brand">Marque *</Label>
-              <Input
-                id="vehicle-brand"
-                value={value.vehicleBrand}
-                onChange={(event) => onChange('vehicleBrand', event.target.value)}
-                placeholder="Ex. Toyota"
-                aria-invalid={Boolean(errors.vehicleBrand)}
-                className={errors.vehicleBrand ? 'border-destructive' : undefined}
-              />
+              <Select value={brandSelectValue} onValueChange={handleBrandSelect}>
+                <SelectTrigger id="vehicle-brand" className={errors.vehicleBrand ? 'border-destructive' : undefined}>
+                  <SelectValue placeholder="Choisir une marque" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Choisir une marque</SelectItem>
+                  {VEHICLE_BRAND_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="__custom__">Autre marque (saisir moi-même)</SelectItem>
+                </SelectContent>
+              </Select>
+              {brandSelectValue === '__custom__' && (
+                <div className="space-y-1.5">
+                  <Input
+                    value={customBrand}
+                    onChange={(event) => {
+                      setCustomBrand(event.target.value);
+                      onChange('vehicleBrand', event.target.value);
+                    }}
+                    placeholder="Ex. Marque de votre véhicule"
+                    aria-label="Saisir la marque du véhicule"
+                    aria-invalid={Boolean(errors.vehicleBrand)}
+                    className={errors.vehicleBrand ? 'border-destructive' : undefined}
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-pretty text-muted-foreground">
+                    La marque ne figure pas dans la liste ? Saisissez-la ici.
+                  </p>
+                </div>
+              )}
               {errors.vehicleBrand ? <p className="text-xs text-destructive">{errors.vehicleBrand}</p> : null}
             </div>
             <div className="min-w-0 space-y-2">

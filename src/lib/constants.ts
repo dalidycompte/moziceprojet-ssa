@@ -97,6 +97,41 @@ export const SERVICE_OPTIONS = [
 
 export const TRANSMISSION_OPTIONS = ['Automatique', 'Manuelle'];
 
+export const VEHICLE_BRAND_OPTIONS = [
+  'Toyota',
+  'Hyundai',
+  'Kia',
+  'Nissan',
+  'Honda',
+  'Volkswagen',
+  'Peugeot',
+  'Citroën',
+  'Renault',
+  'Dacia',
+  'Mercedes-Benz',
+  'BMW',
+  'Audi',
+  'Ford',
+  'Chevrolet',
+  'Mitsubishi',
+  'Suzuki',
+  'Mazda',
+  'Lexus',
+  'Land Rover',
+  'Jeep',
+  'Volvo',
+  'Opel',
+  'Skoda',
+  'Fiat',
+  'Isuzu',
+  'Tesla',
+  'BYD',
+  'Chery',
+  'Geely',
+  'Great Wall',
+  'MG',
+];
+
 export const FUEL_TYPE_OPTIONS = ['Essence', 'Diesel', 'Hybride', 'Électrique'];
 
 export const VEHICLE_BODY_TYPE_OPTIONS = [
