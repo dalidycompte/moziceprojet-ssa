@@ -15,6 +15,13 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 export const CHARIOW_API_BASE = 'https://api.chariow.com/v1';
 
+/** Chariow attend l'identifiant prd_..., pas l'URL publique du produit. */
+export function normalizeChariowProductId(value: string): string {
+  const trimmed = value.trim();
+  const match = trimmed.match(/(?:^|\/)(prd_[A-Za-z0-9_-]+)(?:[/?#]|$)/);
+  return match?.[1] ?? trimmed;
+}
+
 function readEnvCaseInsensitive(target: string): string | null {
   const env = Deno.env.toObject();
   const direct = env[target]?.trim();
@@ -180,7 +187,7 @@ export interface CheckoutResult {
 /** POST /v1/checkout — crée une session de paiement hébergée Chariow. */
 export async function createChariowCheckout(input: CheckoutInput): Promise<CheckoutResult> {
   const body: Record<string, unknown> = {
-    product_id: input.productId,
+    product_id: normalizeChariowProductId(input.productId),
     email: input.email,
     first_name: input.firstName,
     last_name: input.lastName,
