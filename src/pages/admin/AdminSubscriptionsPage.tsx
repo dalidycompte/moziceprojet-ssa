@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   ShieldOff,
+  Trash2,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -142,6 +143,8 @@ export default function AdminSubscriptionsPage() {
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [planForm, setPlanForm] = useState<PlanForm>(EMPTY_PLAN_FORM);
   const [savingPlan, setSavingPlan] = useState(false);
+  const [planToDelete, setPlanToDelete] = useState<SubscriptionPlan | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState(false);
 
   const [grantTarget, setGrantTarget] = useState<SubRow | null>(null);
   const [trialEnabled, setTrialEnabled] = useState(true);
@@ -338,6 +341,29 @@ export default function AdminSubscriptionsPage() {
       toast.error((err as Error).message);
     } finally {
       setSavingPlan(false);
+    }
+  };
+
+  const confirmDeletePlan = async () => {
+    if (!planToDelete) return;
+    const target = planToDelete;
+    setDeletingPlan(true);
+    try {
+      const { error: deleteError } = await supabase.from('subscription_plans').delete().eq('id', target.id);
+      if (deleteError) throw deleteError;
+
+      await logAction('plan.deleted', 'subscription_plan', target.id, {
+        name: target.name,
+        account_type: target.account_type,
+        billing_period: target.billing_period,
+      });
+      toast.success('Formule supprimée.');
+      setPlanToDelete(null);
+      await load();
+    } catch (err) {
+      toast.error((err as Error).message || 'La suppression de la formule a échoué.');
+    } finally {
+      setDeletingPlan(false);
     }
   };
 
@@ -673,10 +699,22 @@ export default function AdminSubscriptionsPage() {
                         </Badge>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <Button variant="ghost" size="sm" onClick={() => openEditPlan(plan)}>
-                          <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                          Modifier
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => openEditPlan(plan)}>
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                            Modifier
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            aria-label={`Supprimer la formule ${plan.name}`}
+                            disabled={deletingPlan}
+                            onClick={() => setPlanToDelete(plan)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1007,6 +1045,31 @@ export default function AdminSubscriptionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(planToDelete)} onOpenChange={(open) => !open && !deletingPlan && setPlanToDelete(null)}>
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] md:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer cette formule ?</AlertDialogTitle>
+            <AlertDialogDescription className="text-pretty">
+              « {planToDelete?.name} » sera supprimée. Les abonnements, paiements et licences existants resteront dans
+              l’historique, mais ne seront plus reliés à cette formule.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletingPlan}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeletePlan();
+              }}
+            >
+              {deletingPlan ? 'Suppression…' : 'Supprimer la formule'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={Boolean(grantTarget)} onOpenChange={(open) => !open && setGrantTarget(null)}>
         <DialogContent className="max-w-[calc(100%-2rem)] md:max-w-md">
