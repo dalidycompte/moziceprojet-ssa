@@ -906,7 +906,7 @@ export default function AdminSubscriptionsPage() {
       </Card>
 
       <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
-        <DialogContent className="max-w-[calc(100%-2rem)] md:max-w-md">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-3 overflow-y-auto p-4 sm:max-w-md sm:p-6">
           <DialogHeader>
             <DialogTitle>{editingPlan ? 'Modifier la formule' : 'Ajouter une formule'}</DialogTitle>
             <DialogDescription className="text-pretty">
@@ -923,7 +923,7 @@ export default function AdminSubscriptionsPage() {
                 placeholder="Ex. Hôtel Pro"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 min-[400px]:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="plan-account-type">Type de compte</Label>
                 <Select
@@ -962,7 +962,7 @@ export default function AdminSubscriptionsPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 min-[400px]:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="plan-price">
                   {planForm.billingPeriod === 'monthly' ? 'Prix mensuel' : 'Prix annuel'}
@@ -1022,11 +1022,11 @@ export default function AdminSubscriptionsPage() {
               />
             </div>
           </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setPlanDialogOpen(false)}>
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => setPlanDialogOpen(false)}>
               Annuler
             </Button>
-            <Button disabled={savingPlan} onClick={() => void savePlan()}>
+            <Button className="min-h-11 w-full sm:w-auto" disabled={savingPlan} onClick={() => void savePlan()}>
               {savingPlan ? 'Enregistrement…' : editingPlan ? 'Enregistrer' : 'Créer la formule'}
             </Button>
           </DialogFooter>
