@@ -26,6 +26,7 @@ import RegisterPage from '@/pages/auth/RegisterPage';
 import { useAuth } from '@/contexts/AuthContext';
 import CarRentalListingsPage from '@/pages/pro/CarRentalListingsPage';
 import CarRentalOverviewPage from '@/pages/pro/CarRentalOverviewPage';
+import CarRentalTrackingPage from '@/pages/pro/CarRentalTrackingPage';
 import ProGalleryPage from '@/pages/pro/ProGalleryPage';
 import ProListingFormPage from '@/pages/pro/ProListingFormPage';
 import ProListingsPage from '@/pages/pro/ProListingsPage';
@@ -100,6 +101,7 @@ const App: React.FC = () => {
               <Route path="listings" element={<ProListingsRoute />} />
               <Route path="listings/new" element={<ProListingFormPage />} />
               <Route path="listings/:id/edit" element={<ProListingFormPage />} />
+              <Route path="tracking" element={<CarRentalTrackingPage />} />
               <Route path="gallery" element={<ProGalleryPage />} />
               <Route path="messages" element={<ProMessagesPage />} />
               <Route path="reviews" element={<ProReviewsPage />} />

@@ -34,6 +34,7 @@ export const routes: RouteConfig[] = [
   { name: 'Mes annonces', path: '/pro/listings' },
   { name: 'Nouvelle annonce', path: '/pro/listings/new' },
   { name: 'Modifier une annonce', path: '/pro/listings/:id/edit' },
+  { name: 'Tracer le véhicule', path: '/pro/tracking' },
   { name: 'Galerie photos', path: '/pro/gallery' },
   { name: 'Messagerie', path: '/pro/messages' },
   { name: 'Avis clients', path: '/pro/reviews' },

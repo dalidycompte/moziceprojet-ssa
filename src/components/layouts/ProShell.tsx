@@ -8,6 +8,7 @@ import {
   Lock,
   MessageSquare,
   PlusCircle,
+  Radar,
   Settings,
   Star,
   Store,
@@ -37,13 +38,18 @@ export function ProShell() {
   const { profile } = useAuth();
   const isCarRental = profile?.account_type === 'car_rental';
   const navItems = isCarRental
-    ? NAV.map((item) => {
-        if (item.path === '/pro/profile') return { ...item, label: "Profil de l'agence" };
-        if (item.path === '/pro/listings') return { ...item, label: 'Ma flotte de véhicules' };
-        if (item.path === '/pro/listings/new') return { ...item, label: 'Ajouter un véhicule' };
-        if (item.path === '/pro/messages') return { ...item, label: 'Demandes de location' };
-        if (item.path === '/pro/reviews') return { ...item, label: 'Avis clients' };
-        return item;
+    ? NAV.flatMap((item) => {
+        if (item.path === '/pro/profile') return [{ ...item, label: "Profil de l'agence" }];
+        if (item.path === '/pro/listings') return [{ ...item, label: 'Ma flotte de véhicules' }];
+        if (item.path === '/pro/listings/new') {
+          return [
+            { ...item, label: 'Ajouter un véhicule' },
+            { label: 'Tracer le véhicule', path: '/pro/tracking', icon: Radar },
+          ];
+        }
+        if (item.path === '/pro/messages') return [{ ...item, label: 'Demandes de location' }];
+        if (item.path === '/pro/reviews') return [{ ...item, label: 'Avis clients' }];
+        return [item];
       })
     : NAV;
   return (
