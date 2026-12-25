@@ -1,6 +1,6 @@
 import { AlertTriangle, CalendarClock, Check, CreditCard, Loader2, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,7 @@ const STATUS_CLASS: Record<string, string> = {
 
 export default function ProSubscriptionPage() {
   const { user, profile } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [business, setBusiness] = useState<Business | null>(null);
   const [subscription, setSubscription] = useState<(Subscription & { plan_name: string | null }) | null>(null);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
@@ -39,6 +40,7 @@ export default function ProSubscriptionPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [licenseKey, setLicenseKey] = useState('');
 
@@ -70,6 +72,46 @@ export default function ProSubscriptionPage() {
     void load();
   }, [load]);
 
+  // Retour de la page de paiement Chariow (?payment=chariow&status=return) :
+  // le webhook Pulse active l'abonnement dès confirmation de la vente.
+  // On rafraîchit le statut quelques fois pour laisser le temps au webhook,
+  // puis on nettoie l'URL. Aucune activation n'est décidée côté navigateur.
+  useEffect(() => {
+    if (searchParams.get('payment') !== 'chariow') return;
+    let cancelled = false;
+    setCheckingPayment(true);
+    toast.info('Paiement Chariow terminé : vérification de l’activation en cours…');
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    [2000, 5000, 10000, 20000].forEach((delay) => {
+      timers.push(
+        setTimeout(async () => {
+          if (cancelled || !business) return;
+          const refreshed = await fetchSubscriptionWithPlan(business.id).catch(() => null);
+          if (refreshed) setSubscription(refreshed);
+          if (refreshed?.status === 'active') {
+            toast.success('Paiement confirmé : votre abonnement est actif.');
+            setCheckingPayment(false);
+          }
+        }, delay),
+      );
+    });
+    timers.push(
+      setTimeout(() => {
+        if (cancelled) return;
+        setCheckingPayment(false);
+        const next = new URLSearchParams(searchParams);
+        next.delete('payment');
+        next.delete('status');
+        setSearchParams(next, { replace: true });
+      }, 22000),
+    );
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, business?.id]);
+
   const remaining = subscription ? daysLeft(subscription.expires_at) : 0;
 
   const groupedPlans = useMemo(() => {
@@ -90,14 +132,23 @@ export default function ProSubscriptionPage() {
         body: { planId: plan.id, businessId: business.id },
       });
       if (invokeError) throw invokeError;
-      const checkoutUrl = (data as { checkoutUrl?: string } | null)?.checkoutUrl;
+      const payload = data as { checkoutUrl?: string | null; step?: string; message?: string } | null;
+      if (payload?.step === 'already_purchased') {
+        toast.info(payload.message ?? 'Vous possédez déjà ce produit. Saisissez votre clé de licence ci-dessus.');
+        return;
+      }
+      if (payload?.step === 'completed') {
+        toast.success(payload.message ?? 'Paiement confirmé : activation en cours…');
+        await load();
+        return;
+      }
+      const checkoutUrl = payload?.checkoutUrl;
       if (!checkoutUrl) {
         throw new Error("Le service de paiement n'a pas renvoyé de lien de paiement.");
       }
-      window.open(checkoutUrl, '_blank', 'noopener');
-      toast.success(
-        'Page de paiement ouverte dans un nouvel onglet. Votre abonnement sera activé après validation côté serveur.',
-      );
+      // Redirection plein écran vers la page hébergée Chariow (URL exacte
+      // renvoyée par l'API, avec son pré-remplissage acheteur).
+      window.location.assign(checkoutUrl);
     } catch (err) {
       const message = (err as Error).message;
       setCheckoutError(message);
@@ -170,12 +221,23 @@ export default function ProSubscriptionPage() {
         </div>
       </div>
 
+      {checkingPayment && (
+        <div className="flex items-start gap-3 rounded-md border border-primary/30 bg-primary/10 p-4">
+          <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
+          <p className="min-w-0 text-sm text-pretty">
+            Nous vérifions la confirmation de votre paiement auprès de Chariow. L’activation est automatique dès
+            réception — vous pouvez rester sur cette page.
+          </p>
+        </div>
+      )}
+
       <Card className="border-border shadow-card">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Activer une licence Chariow</CardTitle>
           <CardDescription className="text-pretty">
-            Après votre paiement, saisissez la clé de licence reçue. La validation est effectuée côté serveur :
-            vos annonces redeviennent visibles dès que Chariow confirme la licence.
+            Si l’activation automatique n’a pas encore eu lieu, saisissez la clé de licence reçue après votre
+            paiement. La validation est effectuée côté serveur : vos annonces redeviennent visibles dès que
+            Chariow confirme la licence.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 md:flex-row md:items-end">
@@ -185,7 +247,7 @@ export default function ProSubscriptionPage() {
               id="license-key"
               value={licenseKey}
               onChange={(event) => setLicenseKey(event.target.value)}
-              placeholder="MZ-XXXXXXXX-XXXX"
+              placeholder="Clé reçue par e-mail après le paiement Chariow"
               className="min-h-11"
             />
           </div>

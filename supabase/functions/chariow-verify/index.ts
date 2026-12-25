@@ -1,49 +1,52 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { json, preflight } from '../_shared/cors.ts';
+import {
+  activateSubscriptionFromChariow,
+  createAdminClient,
+  getChariowApiKey,
+  getChariowLicense,
+} from '../_shared/chariow.ts';
 
-interface ChariowLicenseResponse {
-  valid?: boolean;
-  status?: string;
-  expires_at?: string;
-  expiry?: string;
-  product_id?: string;
-  plan_id?: string;
-  message?: string;
-}
+/**
+ * Filet de sécurité manuel : l'utilisateur saisit la clé de licence
+ * reçue après son paiement Chariow, le serveur la vérifie auprès de
+ * l'API officielle (`GET /v1/licenses/{licenseKey}`, réponse enveloppée
+ * dans `data` avec `is_active`, `is_expired`, `expires_at`, `product`,
+ * `customer`) puis active l'abonnement correspondant.
+ *
+ * Contrôles avant toute activation :
+ * - l'utilisateur connecté est propriétaire de l'établissement ;
+ * - la licence est active et non expirée chez Chariow ;
+ * - le produit Chariow de la licence correspond à une formule Mozice
+ *   active (ou à la formule attendue pour cet établissement) ;
+ * - l'e-mail du client Chariow correspond à celui du compte Mozice.
+ *
+ * Le flux principal reste le webhook Pulse (`successful.sale`), qui
+ * active automatiquement sans que l'utilisateur ait à saisir sa clé.
+ */
 
-function addPeriod(from: Date, period: string): Date {
+function addPeriod(from: Date, billingPeriod: string): Date {
   const next = new Date(from);
-  if (period === 'yearly') next.setFullYear(next.getFullYear() + 1);
+  if (billingPeriod === 'yearly') next.setFullYear(next.getFullYear() + 1);
   else next.setMonth(next.getMonth() + 1);
   return next;
 }
 
-/**
- * Validates a Chariow licence server-side and activates the subscription.
- *
- * The Chariow API key is read from the function environment and is never
- * returned to the caller. Public visibility is only restored after Chariow
- * confirms the licence — the client cannot trigger activation on its own.
- */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return preflight();
   if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const apiKey = Deno.env.get('CHARIOW_API_KEY');
-  const apiBase = Deno.env.get('CHARIOW_API_BASE_URL') ?? 'https://api.chariow.dev/v1';
-
-  if (!supabaseUrl || !serviceKey || !anonKey) {
+  const admin = createAdminClient();
+  if (!supabaseUrl || !anonKey || !admin) {
     return json({ error: 'SERVER_MISCONFIGURED', message: 'Configuration serveur incomplète.' }, 500);
   }
-  if (!apiKey) {
+  if (!getChariowApiKey()) {
     return json(
       {
         error: 'CHARIOW_NOT_CONFIGURED',
-        message:
-          "La validation des licences Chariow n'est pas encore configurée. Ajoutez la clé API Chariow côté serveur.",
+        message: "La validation des licences Chariow n'est pas encore configurée côté serveur.",
       },
       503,
     );
@@ -53,9 +56,9 @@ Deno.serve(async (req) => {
   if (!authHeader.startsWith('Bearer ')) {
     return json({ error: 'UNAUTHORIZED', message: 'Authentification requise.' }, 401);
   }
-
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
   if (userError || !userData.user) {
@@ -69,21 +72,17 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: 'INVALID_BODY', message: 'Corps de requête invalide.' }, 400);
   }
-
   const businessId = payload.businessId;
   const licenseKey = payload.licenseKey?.trim();
   if (!businessId || !licenseKey) {
     return json({ error: 'MISSING_PARAMS', message: 'Établissement et clé de licence requis.' }, 400);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey);
-
   const { data: business } = await admin
     .from('businesses')
     .select('id, owner_id, name, account_type')
     .eq('id', businessId)
     .maybeSingle();
-
   if (!business) {
     return json({ error: 'BUSINESS_NOT_FOUND', message: 'Établissement introuvable.' }, 404);
   }
@@ -91,162 +90,135 @@ Deno.serve(async (req) => {
     return json({ error: 'FORBIDDEN', message: "Vous n'êtes pas propriétaire de cet établissement." }, 403);
   }
 
-  const { data: licenseRow } = await admin
+  // Une licence déjà rattachée à un autre établissement ne peut pas migrer.
+  const { data: existingLicense } = await admin
     .from('user_licenses')
-    .select('id, plan_id, status')
+    .select('id, business_id, plan_id, status')
     .eq('license_key', licenseKey)
-    .eq('business_id', business.id)
     .maybeSingle();
+  if (existingLicense && existingLicense.business_id !== business.id) {
+    return json(
+      { error: 'LICENSE_ALREADY_BOUND', message: 'Cette licence est déjà rattachée à un autre établissement.' },
+      409,
+    );
+  }
 
-  let chariow: ChariowLicenseResponse;
+  // --- Vérification officielle chez Chariow -----------------------------
+  let license;
   try {
-    const response = await fetch(`${apiBase.replace(/\/$/, '')}/licenses/validate`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ license_key: licenseKey }),
-    });
-
-    if (!response.ok) {
-      const detail = await response.text();
-      console.error('Chariow validation failed', response.status, detail.slice(0, 300));
+    license = await getChariowLicense(licenseKey);
+  } catch (error) {
+    const status = (error as Error & { status?: number }).status;
+    console.error('Chariow license lookup failed', status, (error as Error).message);
+    if (status === 404) {
+      return json({ error: 'LICENSE_NOT_FOUND', message: 'Licence introuvable chez Chariow. Vérifiez la clé saisie.' }, 402);
+    }
+    if (status === 401 || status === 403) {
       return json(
-        {
-          error: 'CHARIOW_REJECTED',
-          message: "Chariow n'a pas pu valider cette licence. Vérifiez la clé et réessayez.",
-        },
-        402,
+        { error: 'CHARIOW_UNAUTHORIZED', message: 'Clé API Chariow invalide ou scope licenses.read manquant.' },
+        502,
       );
     }
-    chariow = (await response.json()) as ChariowLicenseResponse;
-  } catch (error) {
-    console.error('Chariow request error', (error as Error).message);
     return json(
       { error: 'CHARIOW_UNREACHABLE', message: 'Service Chariow indisponible. Réessayez dans quelques instants.' },
       502,
     );
   }
 
-  const isValid = chariow.valid === true || chariow.status === 'active';
-  if (!isValid) {
-    if (licenseRow) {
-      await admin.from('user_licenses').update({ status: 'invalid' }).eq('id', licenseRow.id);
+  const isActive = license.is_active === true || license.status === 'active';
+  const isExpired = license.is_expired === true || license.status === 'expired';
+  if (!isActive || isExpired || license.status === 'revoked') {
+    if (existingLicense) {
+      await admin
+        .from('user_licenses')
+        .update({ status: isExpired ? 'expired' : 'invalid' })
+        .eq('id', existingLicense.id);
     }
     return json(
-      { error: 'LICENSE_INVALID', message: chariow.message ?? 'Licence invalide ou expirée.' },
+      {
+        error: 'LICENSE_INVALID',
+        message: isExpired ? 'Cette licence a expiré.' : 'Licence invalide, expirée ou révoquée.',
+      },
       402,
     );
   }
 
-  const planId = licenseRow?.plan_id ?? chariow.plan_id ?? null;
-  const { data: plan } = planId
-    ? await admin
-        .from('subscription_plans')
-        .select('id, name, billing_period, price, currency')
-        .eq('id', planId)
-        .maybeSingle()
-    : { data: null };
+  // L'e-mail du client Chariow doit correspondre au compte Mozice.
+  const customerEmail = license.customer?.email?.toLowerCase();
+  if (customerEmail && user.email && customerEmail !== user.email.toLowerCase()) {
+    return json(
+      {
+        error: 'LICENSE_EMAIL_MISMATCH',
+        message: 'Cette licence appartient à un autre compte. Connectez-vous avec l’e-mail utilisé pour le paiement.',
+      },
+      403,
+    );
+  }
+
+  // --- Retrouver la formule Mozice --------------------------------------
+  const productId = license.product?.id ?? null;
+  let plan = null;
+  if (existingLicense?.plan_id) {
+    const { data } = await admin
+      .from('subscription_plans')
+      .select('id, name, account_type, billing_period, price, currency, chariow_product_id')
+      .eq('id', existingLicense.plan_id)
+      .maybeSingle();
+    plan = data;
+  }
+  if (!plan && productId) {
+    const { data } = await admin
+      .from('subscription_plans')
+      .select('id, name, account_type, billing_period, price, currency, chariow_product_id')
+      .eq('chariow_product_id', productId)
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle();
+    plan = data;
+  }
+  if (!plan) {
+    return json(
+      {
+        error: 'PLAN_NOT_FOUND',
+        message: 'Cette licence ne correspond à aucune formule Mozice active. Contactez le support.',
+      },
+      402,
+    );
+  }
+  if (plan.account_type !== business.account_type) {
+    return json(
+      { error: 'PLAN_MISMATCH', message: 'Cette licence ne correspond pas à l’activité de votre établissement.' },
+      409,
+    );
+  }
 
   const now = new Date();
-  const expiresAt = chariow.expires_at || chariow.expiry
-    ? new Date(chariow.expires_at ?? chariow.expiry ?? '')
-    : addPeriod(now, plan?.billing_period ?? 'monthly');
+  const licenseExpiry = license.expires_at ? new Date(license.expires_at) : null;
+  const expiresAt =
+    licenseExpiry && !Number.isNaN(licenseExpiry.getTime())
+      ? licenseExpiry
+      : addPeriod(now, plan.billing_period);
 
-  if (Number.isNaN(expiresAt.getTime())) {
-    return json({ error: 'INVALID_EXPIRY', message: "Date d'expiration de licence invalide." }, 502);
-  }
-
-  if (licenseRow) {
-    await admin
-      .from('user_licenses')
-      .update({ status: 'active', validated_at: now.toISOString(), expires_at: expiresAt.toISOString() })
-      .eq('id', licenseRow.id);
-  } else {
-    await admin.from('user_licenses').insert({
-      business_id: business.id,
-      owner_id: user.id,
-      license_key: licenseKey,
-      plan_id: planId,
-      status: 'active',
-      validated_at: now.toISOString(),
-      expires_at: expiresAt.toISOString(),
-    });
-  }
-
-  const { data: existing } = await admin
-    .from('subscriptions')
-    .select('id')
-    .eq('business_id', business.id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  let subscriptionId: string | null = existing?.id ?? null;
-
-  if (subscriptionId) {
-    const { error } = await admin
-      .from('subscriptions')
-      .update({
-        plan_id: planId,
-        status: 'active',
-        started_at: now.toISOString(),
-        expires_at: expiresAt.toISOString(),
-        updated_at: now.toISOString(),
-      })
-      .eq('id', subscriptionId);
-    if (error) return json({ error: 'SUBSCRIPTION_UPDATE_FAILED', message: error.message }, 500);
-  } else {
-    const { data: created, error } = await admin
-      .from('subscriptions')
-      .insert({
-        business_id: business.id,
-        owner_id: user.id,
-        plan_id: planId,
-        status: 'active',
-        started_at: now.toISOString(),
-        expires_at: expiresAt.toISOString(),
-      })
-      .select('id')
-      .maybeSingle();
-    if (error) return json({ error: 'SUBSCRIPTION_CREATE_FAILED', message: error.message }, 500);
-    subscriptionId = created?.id ?? null;
-  }
-
-  await admin.from('payments').insert({
-    business_id: business.id,
-    owner_id: user.id,
-    subscription_id: subscriptionId,
-    plan_id: planId,
-    amount: plan?.price ?? 0,
-    currency: plan?.currency ?? 'XAF',
-    status: 'succeeded',
-    provider: 'chariow',
-    reference: licenseKey,
-    paid_at: now.toISOString(),
-  });
-
-  await admin.from('notifications').insert({
-    user_id: user.id,
-    title: 'Abonnement activé',
-    body: `Votre abonnement ${plan?.name ?? ''} est actif jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}. Vos annonces sont de nouveau visibles publiquement.`.trim(),
-    type: 'subscription',
-  });
-
-  await admin.from('admin_logs').insert({
-    admin_id: user.id,
-    action: 'chariow.license_validated',
-    target_type: 'business',
-    target_id: business.id,
-    details: { license_key: licenseKey, plan_id: planId, expires_at: expiresAt.toISOString() },
+  const result = await activateSubscriptionFromChariow({
+    admin,
+    businessId: business.id,
+    ownerId: user.id,
+    plan,
+    licenseKey,
+    licenseId: typeof license.id === 'string' ? license.id : null,
+    customerId: typeof license.customer?.id === 'string' ? license.customer.id : null,
+    productId,
+    amount: plan.price,
+    currency: plan.currency,
+    paidAt: now,
+    expiresAt,
+    source: 'license_verify',
   });
 
   return json({
     status: 'active',
-    planName: plan?.name ?? null,
-    expiresAt: expiresAt.toISOString(),
-    subscriptionId,
+    planName: plan.name,
+    expiresAt: result.expiresAt.toISOString(),
+    subscriptionId: result.subscriptionId,
   });
 });

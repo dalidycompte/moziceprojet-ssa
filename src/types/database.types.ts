@@ -39,6 +39,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      chariow_pulse_deliveries: {
+        Row: {
+          created_at: string
+          delivery_id: string
+          error: string | null
+          event: string
+          license_key: string | null
+          payload: Json | null
+          processed_at: string | null
+          pulse_id: string | null
+          sale_id: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          delivery_id: string
+          error?: string | null
+          event: string
+          license_key?: string | null
+          payload?: Json | null
+          processed_at?: string | null
+          pulse_id?: string | null
+          sale_id?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_id?: string
+          error?: string | null
+          event?: string
+          license_key?: string | null
+          payload?: Json | null
+          processed_at?: string | null
+          pulse_id?: string | null
+          sale_id?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       admin_logs: {
         Row: {
           action: string
@@ -735,6 +774,9 @@ export type Database = {
         Row: {
           amount: number
           business_id: string
+          chariow_license_key: string | null
+          chariow_sale_id: string | null
+          chariow_transaction_id: string | null
           created_at: string
           currency: string
           id: string
@@ -750,6 +792,9 @@ export type Database = {
         Insert: {
           amount: number
           business_id: string
+          chariow_license_key?: string | null
+          chariow_sale_id?: string | null
+          chariow_transaction_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -764,6 +809,9 @@ export type Database = {
         Update: {
           amount?: number
           business_id?: string
+          chariow_license_key?: string | null
+          chariow_sale_id?: string | null
+          chariow_transaction_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -1176,6 +1224,9 @@ export type Database = {
       user_licenses: {
         Row: {
           business_id: string
+          chariow_customer_id: string | null
+          chariow_license_id: string | null
+          chariow_product_id: string | null
           created_at: string
           expires_at: string | null
           id: string
@@ -1188,6 +1239,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           business_id: string
+          chariow_customer_id?: string | null
+          chariow_license_id?: string | null
+          chariow_product_id?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
@@ -1199,6 +1253,9 @@ export type Database = {
         }
         Update: {
           business_id?: string
+          chariow_customer_id?: string | null
+          chariow_license_id?: string | null
+          chariow_product_id?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
