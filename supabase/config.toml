@@ -1,0 +1,11 @@
+project_id = "qmjwhtooygrtkdvaewwp"
+
+[storage.buckets.images]
+public = true
+file_size_limit = "2MiB"
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
+
+[storage.buckets.videos]
+public = true
+file_size_limit = "50MiB"
+allowed_mime_types = ["video/mp4", "video/webm", "video/quicktime"]
