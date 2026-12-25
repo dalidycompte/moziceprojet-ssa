@@ -148,6 +148,14 @@ export const RENTAL_AVAILABILITY_CLASS: Record<string, string> = {
   on_request: 'bg-muted text-muted-foreground',
 };
 
+export const RENTAL_ACCESS_CONDITION_OPTIONS = [
+  'Le locataire doit être âgé d’au moins 21 ans, sauf conditions particulières définies par l’agence.',
+  'Le locataire doit posséder un permis de conduire valide et adapté à la catégorie du véhicule.',
+  'Le permis de conduire doit être détenu depuis au moins 2 ans.',
+  'Le locataire doit présenter une pièce d’identité valide (carte nationale d’identité, passeport ou autre document accepté).',
+  'L’agence se réserve le droit de refuser une location si les conditions de sécurité ou d’éligibilité ne sont pas remplies.',
+];
+
 export const SECRET_QUESTIONS = [
   'Quel est le nom de votre premier animal de compagnie ?',
   'Quelle est votre ville de naissance ?',

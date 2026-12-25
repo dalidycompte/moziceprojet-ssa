@@ -1,4 +1,4 @@
-import { AlertCircle, Car, Fuel } from 'lucide-react';
+import { AlertCircle, Car, Check, Fuel, Plus, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -6,8 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   FUEL_TYPE_OPTIONS,
+  RENTAL_ACCESS_CONDITION_OPTIONS,
   RENTAL_AVAILABILITY_LABEL,
   TRANSMISSION_OPTIONS,
   VEHICLE_AMENITY_OPTIONS,
@@ -92,6 +94,43 @@ export function CarRentalListingForm({ value, currency, onChange, errors = {} }:
       value.services.includes(option)
         ? value.services.filter((item) => item !== option)
         : [...value.services, option],
+    );
+
+  const conditionLines = value.conditions
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const selectedAccessConditions = RENTAL_ACCESS_CONDITION_OPTIONS.filter((option) => conditionLines.includes(option));
+  const customConditions = conditionLines.filter((line) => !RENTAL_ACCESS_CONDITION_OPTIONS.includes(line));
+
+  const syncConditions = (access: string[], custom: string[]) =>
+    onChange('conditions', [...access, ...custom].join('\n'));
+
+  const toggleAccessCondition = (option: string) => {
+    const next = selectedAccessConditions.includes(option)
+      ? selectedAccessConditions.filter((item) => item !== option)
+      : [...selectedAccessConditions, option];
+    syncConditions(
+      RENTAL_ACCESS_CONDITION_OPTIONS.filter((item) => next.includes(item)),
+      customConditions,
+    );
+  };
+
+  const selectAllAccessConditions = () => syncConditions([...RENTAL_ACCESS_CONDITION_OPTIONS], customConditions);
+
+  const updateCustomCondition = (index: number, next: string) => {
+    syncConditions(
+      selectedAccessConditions,
+      customConditions.map((line, position) => (position === index ? next : line)),
+    );
+  };
+
+  const addCustomCondition = () => syncConditions(selectedAccessConditions, [...customConditions, '']);
+
+  const removeCustomCondition = (index: number) =>
+    syncConditions(
+      selectedAccessConditions,
+      customConditions.filter((_, position) => position !== index),
     );
 
   return (
@@ -380,18 +419,102 @@ export function CarRentalListingForm({ value, currency, onChange, errors = {} }:
             <Label>Services inclus</Label>
             <ChipGroup options={VEHICLE_SERVICE_OPTIONS} selected={value.services} onToggle={toggleService} />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="vehicle-conditions">Conditions de location</Label>
-            <Textarea
-              id="vehicle-conditions"
-              value={value.conditions}
-              onChange={(event) => onChange('conditions', event.target.value)}
-              rows={4}
-              placeholder="Ex. Permis de conduire depuis plus de 2 ans, caution de 200 000 XAF, carburant à la charge du locataire, kilométrage inclus."
-            />
+          <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  Conditions d’accès à la location
+                </p>
+                <p className="mt-1 text-[11px] text-pretty text-muted-foreground">
+                  Cochez les conditions proposées, puis ajoutez les vôtres si nécessaire. Elles seront affichées sur
+                  la fiche publique du véhicule.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5"
+                onClick={selectAllAccessConditions}
+                disabled={selectedAccessConditions.length === RENTAL_ACCESS_CONDITION_OPTIONS.length}
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Tout sélectionner
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              {RENTAL_ACCESS_CONDITION_OPTIONS.map((option) => {
+                const checked = selectedAccessConditions.includes(option);
+                const id = `access-condition-${RENTAL_ACCESS_CONDITION_OPTIONS.indexOf(option)}`;
+                return (
+                  <div
+                    key={option}
+                    className={cn(
+                      'flex items-start gap-2.5 rounded-md border p-2.5 transition-colors',
+                      checked ? 'border-primary/40 bg-primary/5' : 'border-border bg-card',
+                    )}
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={checked}
+                      onCheckedChange={() => toggleAccessCondition(option)}
+                      className="mt-0.5 shrink-0"
+                      aria-label={option}
+                    />
+                    <Label htmlFor={id} className="cursor-pointer text-xs font-normal leading-relaxed text-pretty">
+                      {option}
+                    </Label>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">Conditions personnalisées de l’agence</p>
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addCustomCondition}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Ajouter une condition
+                </Button>
+              </div>
+              {customConditions.length === 0 ? (
+                <p className="text-[11px] text-pretty text-muted-foreground">
+                  Aucune condition personnalisée. Ex. caution demandée, carburant à la charge du locataire,
+                  kilométrage inclus, restitution au point de prise en charge.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {customConditions.map((line, index) => (
+                    <div key={index} className="flex items-start gap-2">
+                      <Textarea
+                        value={line}
+                        onChange={(event) => updateCustomCondition(index, event.target.value)}
+                        rows={2}
+                        aria-label={`Condition personnalisée ${index + 1}`}
+                        placeholder="Ex. Une caution de 200 000 XAF est demandée au départ."
+                        className="min-w-0 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="mt-1 shrink-0 text-destructive hover:text-destructive"
+                        onClick={() => removeCustomCondition(index)}
+                        aria-label={`Retirer la condition personnalisée ${index + 1}`}
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <p className="text-[11px] text-pretty text-muted-foreground">
-              Âge minimum, permis exigé, caution, carburant, kilométrage et restitution : précisez tout ce qui évite
-              les malentendus avec les clients.
+              {selectedAccessConditions.length} condition(s) d’accès proposée(s) sélectionnée(s)
+              {customConditions.length > 0 ? ` · ${customConditions.length} condition(s) personnalisée(s)` : ''}.
             </p>
           </div>
         </CardContent>
