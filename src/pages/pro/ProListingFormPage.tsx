@@ -482,7 +482,7 @@ export default function ProListingFormPage() {
     if (!form.description.trim()) nextErrors.description = 'La description est obligatoire.';
     if (!form.city) nextErrors.city = 'La ville est obligatoire.';
     const hasPrice = priceFields.some((field) => String(form[field.key]).trim() !== '');
-    if (!hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
+    if (!isRestaurant && !hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
     if (!form.latitude.trim() || !form.longitude.trim()) {
       nextErrors.location = 'Capturez la position de votre établissement avant de publier.';
     }
@@ -983,7 +983,7 @@ export default function ProListingFormPage() {
           </CardContent>
         </Card>
 
-        {!isCarRental && (
+        {!isCarRental && !isRestaurant && (
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Tarifs</CardTitle>
