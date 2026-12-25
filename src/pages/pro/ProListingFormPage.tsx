@@ -482,7 +482,7 @@ export default function ProListingFormPage() {
     if (!form.description.trim()) nextErrors.description = 'La description est obligatoire.';
     if (!form.city) nextErrors.city = 'La ville est obligatoire.';
     const hasPrice = priceFields.some((field) => String(form[field.key]).trim() !== '');
-    if (!hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
+    if (!isRestaurant && !hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
     if (!form.latitude.trim() || !form.longitude.trim()) {
       nextErrors.location = 'Capturez la position de votre établissement avant de publier.';
     }
@@ -539,12 +539,12 @@ export default function ProListingFormPage() {
         whatsapp: form.whatsapp.trim() || null,
         latitude: toNumber(form.latitude),
         longitude: toNumber(form.longitude),
-        price_hour: toNumber(form.priceHour),
-        price_day: toNumber(form.priceDay),
-        price_night: isCarRental ? null : toNumber(form.priceNight),
-        price_week: toNumber(form.priceWeek),
-        price_month: isCarRental ? null : toNumber(form.priceMonth),
-        price_sejour: isCarRental ? null : toNumber(form.priceSejour),
+        price_hour: isRestaurant ? null : toNumber(form.priceHour),
+        price_day: isRestaurant ? null : toNumber(form.priceDay),
+        price_night: isCarRental || isRestaurant ? null : toNumber(form.priceNight),
+        price_week: isRestaurant ? null : toNumber(form.priceWeek),
+        price_month: isCarRental || isRestaurant ? null : toNumber(form.priceMonth),
+        price_sejour: isCarRental || isRestaurant ? null : toNumber(form.priceSejour),
         currency: form.currency,
         bedrooms: isLodging ? toInt(form.bedrooms) : null,
         bathrooms: isLodging ? toInt(form.bathrooms) : null,
@@ -983,7 +983,7 @@ export default function ProListingFormPage() {
           </CardContent>
         </Card>
 
-        {!isCarRental && (
+        {!isCarRental && !isRestaurant && (
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Tarifs</CardTitle>
