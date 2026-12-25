@@ -499,7 +499,7 @@ export default function ProListingFormPage() {
       return;
     }
     if (!business) {
-      toast.error('Complétez d’abord votre profil professionnel avant de publier une annonce.');
+      toast.error(isCarRental ? 'Complétez d’abord la fiche de votre agence avant d’ajouter un véhicule.' : 'Complétez d’abord votre profil professionnel avant de publier une annonce.');
       return;
     }
 
@@ -587,7 +587,7 @@ export default function ProListingFormPage() {
       }
 
       draft.clear();
-      toast.success(form.isActive ? 'Annonce soumise à validation.' : 'Annonce enregistrée en brouillon.');
+      toast.success(isCarRental ? (form.isActive ? 'Véhicule soumis à validation.' : 'Véhicule enregistré en brouillon.') : (form.isActive ? 'Annonce soumise à validation.' : 'Annonce enregistrée en brouillon.'));
       navigate('/pro/listings');
     } catch (err) {
       toast.error(`Enregistrement impossible : ${(err as Error).message}`);
@@ -612,13 +612,13 @@ export default function ProListingFormPage() {
   if (notFound) {
     return (
       <div className="space-y-5">
-        <h1 className="text-xl font-bold md:text-2xl">Annonce introuvable</h1>
+        <h1 className="text-xl font-bold md:text-2xl">{isCarRental ? 'Véhicule introuvable' : 'Annonce introuvable'}</h1>
         <EmptyState
-          title="Cette annonce n'existe pas ou ne vous appartient pas"
-          description="Vérifiez le lien utilisé ou revenez à la liste de vos annonces."
+          title={isCarRental ? "Ce véhicule n'existe pas ou ne vous appartient pas" : "Cette annonce n'existe pas ou ne vous appartient pas"}
+          description={isCarRental ? 'Vérifiez le lien utilisé ou revenez à votre flotte de véhicules.' : 'Vérifiez le lien utilisé ou revenez à la liste de vos annonces.'}
           action={
             <Button asChild>
-              <Link to="/pro/listings">Retour à mes annonces</Link>
+              <Link to="/pro/listings">{isCarRental ? 'Retour à ma flotte' : 'Retour à mes annonces'}</Link>
             </Button>
           }
         />
@@ -659,16 +659,18 @@ export default function ProListingFormPage() {
           </Button>
           <Button type="submit" form="pro-listing-form" disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {saving ? 'Enregistrement…' : isEdit ? 'Enregistrer' : "Publier l'annonce"}
+            {saving ? 'Enregistrement…' : isEdit ? 'Enregistrer' : isCarRental ? 'Ajouter le véhicule' : "Publier l'annonce"}
           </Button>
         </div>
       </div>
 
       {!business && (
         <div className="rounded-lg border border-warning/40 bg-warning/15 p-4">
-          <p className="text-sm font-semibold text-balance">Profil professionnel requis</p>
+          <p className="text-sm font-semibold text-balance">{isCarRental ? 'Fiche agence requise' : 'Profil professionnel requis'}</p>
           <p className="mt-1 text-xs text-pretty text-muted-foreground">
-            Créez d'abord votre fiche professionnelle pour rattacher vos annonces à votre établissement.
+            {isCarRental
+              ? 'Créez d’abord la fiche de votre agence pour rattacher vos véhicules à votre flotte.'
+              : "Créez d'abord votre fiche professionnelle pour rattacher vos annonces à votre établissement."}
           </p>
           <Button asChild size="sm" className="mt-3">
             <Link to="/pro/profile">Compléter mon profil</Link>
@@ -683,12 +685,12 @@ export default function ProListingFormPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="listing-title">Titre de l'annonce *</Label>
+              <Label htmlFor="listing-title">{isCarRental ? 'Titre du véhicule *' : 'Titre de l\'annonce *'}</Label>
               <Input
                 id="listing-title"
                 value={form.title}
                 onChange={(event) => update('title', event.target.value)}
-                placeholder="Ex. Suite vue fleuve avec petit-déjeuner"
+                placeholder={isCarRental ? 'Ex. Toyota Corolla 2022 — Berline économique' : 'Ex. Suite vue fleuve avec petit-déjeuner'}
                 aria-invalid={Boolean(errors.title)}
                 className={errors.title ? 'border-destructive' : undefined}
               />
@@ -727,7 +729,7 @@ export default function ProListingFormPage() {
                 value={form.description}
                 onChange={(event) => update('description', event.target.value)}
                 rows={6}
-                placeholder="Décrivez votre offre, l'ambiance, les points forts et les informations pratiques."
+                placeholder={isCarRental ? 'Décrivez le véhicule : état, confort, usage idéal, avantages pour le locataire…' : "Décrivez votre offre, l'ambiance, les points forts et les informations pratiques."}
                 aria-invalid={Boolean(errors.description)}
                 className={errors.description ? 'border-destructive' : undefined}
               />
@@ -735,6 +737,15 @@ export default function ProListingFormPage() {
             </div>
           </CardContent>
         </Card>
+
+        {isCarRental && (
+          <CarRentalListingForm
+            value={toCarRentalForm(form)}
+            currency={form.currency}
+            errors={errors}
+            onChange={(key, next) => update(key, next)}
+          />
+        )}
 
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
@@ -1127,15 +1138,6 @@ export default function ProListingFormPage() {
           </Card>
         )}
 
-        {isCarRental && (
-          <CarRentalListingForm
-            value={toCarRentalForm(form)}
-            currency={form.currency}
-            errors={errors}
-            onChange={(key, next) => update(key, next)}
-          />
-        )}
-
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Publication</CardTitle>
@@ -1143,15 +1145,17 @@ export default function ProListingFormPage() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium">Soumettre l'annonce à la validation</p>
+                <p className="text-sm font-medium">{isCarRental ? 'Soumettre le véhicule à la validation' : "Soumettre l'annonce à la validation"}</p>
                 <p className="text-[11px] text-pretty text-muted-foreground">
-                  Une annonce validée devient visible publiquement. Désactivez pour conserver un brouillon.
+                  {isCarRental
+                    ? 'Un véhicule validé devient visible dans les résultats de location. Désactivez pour conserver un brouillon.'
+                    : 'Une annonce validée devient visible publiquement. Désactivez pour conserver un brouillon.'}
                 </p>
               </div>
               <Switch
                 checked={form.isActive}
                 onCheckedChange={(checked) => update('isActive', checked)}
-                aria-label="Soumettre l'annonce à la validation"
+                aria-label={isCarRental ? 'Soumettre le véhicule à la validation' : "Soumettre l'annonce à la validation"}
               />
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
@@ -1169,7 +1173,7 @@ export default function ProListingFormPage() {
           </Button>
           <Button type="submit" disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {saving ? 'Enregistrement…' : isEdit ? 'Enregistrer les modifications' : "Publier l'annonce"}
+            {saving ? 'Enregistrement…' : isEdit ? 'Enregistrer les modifications' : isCarRental ? 'Ajouter le véhicule' : "Publier l'annonce"}
           </Button>
         </div>
       </form>
