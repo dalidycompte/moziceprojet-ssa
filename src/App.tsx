@@ -15,6 +15,7 @@ import AdminListingsPage from '@/pages/admin/AdminListingsPage';
 import AdminNotificationsPage from '@/pages/admin/AdminNotificationsPage';
 import AdminPaymentsPage from '@/pages/admin/AdminPaymentsPage';
 import AdminReviewsPage from '@/pages/admin/AdminReviewsPage';
+import AdminReportsPage from '@/pages/admin/AdminReportsPage';
 import AdminSecurityPage from '@/pages/admin/AdminSecurityPage';
 import AdminSettingsPage from '@/pages/admin/AdminSettingsPage';
 import AdminStatsPage from '@/pages/admin/AdminStatsPage';
@@ -126,6 +127,7 @@ const App: React.FC = () => {
               <Route path="businesses" element={<AdminBusinessesPage />} />
               <Route path="listings" element={<AdminListingsPage />} />
               <Route path="reviews" element={<AdminReviewsPage />} />
+              <Route path="reports" element={<AdminReportsPage />} />
               <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
               <Route path="payments" element={<AdminPaymentsPage />} />
               <Route path="stats" element={<AdminStatsPage />} />

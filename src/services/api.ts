@@ -841,8 +841,65 @@ export async function fetchAllPayments(): Promise<(Payment & { business_name: st
   });
 }
 
-export async function setUserSuspended(userId: string, suspended: boolean): Promise<void> {
-  const { error } = await supabase.from('profiles').update({ is_suspended: suspended }).eq('id', userId);
+export interface AdminReportRow {
+  id: string;
+  listing_id: string | null;
+  reporter_id: string | null;
+  reason: string;
+  status: string;
+  created_at: string;
+  listing_title: string | null;
+  reporter_label: string;
+}
+
+export async function fetchAllReports(): Promise<AdminReportRow[]> {
+  const { data, error } = await supabase
+    .from('reports')
+    .select('id, listing_id, reporter_id, reason, status, created_at')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const reports = data ?? [];
+  const listingIds = [...new Set(reports.map((report) => report.listing_id).filter((id): id is string => Boolean(id)))];
+  const titleById = new Map<string, string>();
+  if (listingIds.length) {
+    const { data: listings, error: listingError } = await supabase.from('listings').select('id, title').in('id', listingIds).limit(500);
+    if (listingError) throw listingError;
+    for (const listing of listings ?? []) titleById.set(listing.id, listing.title);
+  }
+  return reports.map((report) => ({
+    ...report,
+    listing_title: report.listing_id ? titleById.get(report.listing_id) ?? null : null,
+    reporter_label: report.reporter_id ? 'Utilisateur connecté' : 'Visiteur anonyme',
+  }));
+}
+
+export async function setReportStatus(reportId: string, status: string): Promise<void> {
+  if (!['pending', 'reviewed', 'resolved', 'rejected'].includes(status)) throw new Error('Statut de signalement invalide.');
+  const { error } = await supabase.from('reports').update({ status }).eq('id', reportId);
+  if (error) throw error;
+}
+
+export async function setUserSuspended(userId: string, suspended: boolean, reason?: string): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      is_suspended: suspended,
+      suspended_at: suspended ? new Date().toISOString() : null,
+      suspension_reason: suspended ? reason?.trim() || null : null,
+    })
+    .eq('id', userId);
+  if (error) throw error;
+}
+
+export async function setUserBanned(userId: string, banned: boolean, reason?: string): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      banned_at: banned ? new Date().toISOString() : null,
+      ban_reason: banned ? reason?.trim() || null : null,
+    })
+    .eq('id', userId);
   if (error) throw error;
 }
 

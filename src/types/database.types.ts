@@ -893,6 +893,8 @@ export type Database = {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
           avatar_url: string | null
+          banned_at: string | null
+          ban_reason: string | null
           city: string | null
           created_at: string
           email: string | null
@@ -905,6 +907,8 @@ export type Database = {
           secret_answer_hash: string | null
           secret_phrase_hash: string | null
           secret_question: string | null
+          suspended_at: string | null
+          suspension_reason: string | null
           updated_at: string
           username: string | null
         }
@@ -912,6 +916,8 @@ export type Database = {
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
           avatar_url?: string | null
+          banned_at?: string | null
+          ban_reason?: string | null
           city?: string | null
           created_at?: string
           email?: string | null
@@ -924,12 +930,16 @@ export type Database = {
           secret_answer_hash?: string | null
           secret_phrase_hash?: string | null
           secret_question?: string | null
+          suspended_at?: string | null
+          suspension_reason?: string | null
           updated_at?: string
           username?: string | null
         }
         Update: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
           avatar_url?: string | null
+          banned_at?: string | null
+          ban_reason?: string | null
           city?: string | null
           created_at?: string
           email?: string | null
@@ -942,6 +952,8 @@ export type Database = {
           secret_answer_hash?: string | null
           secret_phrase_hash?: string | null
           secret_question?: string | null
+          suspended_at?: string | null
+          suspension_reason?: string | null
           updated_at?: string
           username?: string | null
         }

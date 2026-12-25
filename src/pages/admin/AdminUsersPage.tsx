@@ -69,6 +69,7 @@ import {
   fetchPaymentsWithPlan,
   fetchSubscriptionWithPlan,
   logAdminAction,
+  setUserBanned,
   setUserSuspended,
   updateProfile,
 } from '@/services/api';
@@ -145,7 +146,11 @@ export default function AdminUsersPage() {
   const [saving, setSaving] = useState(false);
 
   const [suspendTarget, setSuspendTarget] = useState<Profile | null>(null);
+  const [suspendReason, setSuspendReason] = useState('');
   const [suspending, setSuspending] = useState(false);
+  const [banTarget, setBanTarget] = useState<Profile | null>(null);
+  const [banReason, setBanReason] = useState('');
+  const [banning, setBanning] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -204,8 +209,10 @@ export default function AdminUsersPage() {
       const matchesCity = cityFilter === 'all' || city === cityFilter;
       const matchesCategory = categoryFilter === 'all' || category === categoryFilter;
       const matchesRole = roleFilter === 'all' || profile.role === roleFilter;
+      const banned = Boolean(profile.banned_at);
       const matchesStatus =
-        statusFilter === 'all' || (statusFilter === 'suspended' ? profile.is_suspended : !profile.is_suspended);
+        statusFilter === 'all' ||
+        (statusFilter === 'banned' ? banned : statusFilter === 'suspended' ? profile.is_suspended && !banned : !profile.is_suspended && !banned);
       return matchesSearch && matchesCity && matchesCategory && matchesRole && matchesStatus;
     });
   }, [profiles, businessByOwner, search, cityFilter, categoryFilter, roleFilter, statusFilter]);
@@ -296,28 +303,48 @@ export default function AdminUsersPage() {
   };
 
   const confirmSuspend = async () => {
-    if (!suspendTarget) return;
+    if (!suspendTarget || (suspendTarget.id === user?.id && !suspendTarget.is_suspended)) return;
     const nextSuspended = !suspendTarget.is_suspended;
+    if (nextSuspended && !suspendReason.trim()) { toast.error('Indiquez le motif de suspension.'); return; }
     setSuspending(true);
     try {
-      await setUserSuspended(suspendTarget.id, nextSuspended);
+      await setUserSuspended(suspendTarget.id, nextSuspended, suspendReason);
       if (user?.id) {
         await logAdminAction({
           adminId: user.id,
           action: nextSuspended ? 'user.suspended' : 'user.reactivated',
           targetType: 'profile',
           targetId: suspendTarget.id,
-          details: { email: suspendTarget.email, username: suspendTarget.username },
+          details: { email: suspendTarget.email, username: suspendTarget.username, reason: nextSuspended ? suspendReason.trim() : null },
         });
       }
       toast.success(nextSuspended ? 'Compte suspendu.' : 'Compte réactivé.');
       setSuspendTarget(null);
+      setSuspendReason('');
       await load();
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
       setSuspending(false);
     }
+  };
+
+  const confirmBan = async () => {
+    if (!banTarget || banTarget.id === user?.id) return;
+    const nextBanned = !banTarget.banned_at;
+    if (nextBanned && !banReason.trim()) { toast.error('Indiquez le motif du bannissement.'); return; }
+    setBanning(true);
+    try {
+      await setUserBanned(banTarget.id, nextBanned, banReason);
+      if (user?.id) await logAdminAction({
+        adminId: user.id, action: nextBanned ? 'user.banned' : 'user.unbanned',
+        targetType: 'profile', targetId: banTarget.id,
+        details: { email: banTarget.email, username: banTarget.username, reason: nextBanned ? banReason.trim() : null },
+      });
+      toast.success(nextBanned ? 'Compte banni.' : 'Bannissement levé.');
+      setBanTarget(null); setBanReason(''); await load();
+    } catch (err) { toast.error((err as Error).message); }
+    finally { setBanning(false); }
   };
 
   if (loading) {
@@ -422,6 +449,7 @@ export default function AdminUsersPage() {
                 <SelectItem value="all">Tous les statuts</SelectItem>
                 <SelectItem value="active">Actif</SelectItem>
                 <SelectItem value="suspended">Suspendu</SelectItem>
+                <SelectItem value="banned">Banni</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -511,14 +539,8 @@ export default function AdminUsersPage() {
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          <Badge
-                            className={
-                              profile.is_suspended
-                                ? 'bg-destructive/12 text-destructive'
-                                : 'bg-primary/12 text-primary'
-                            }
-                          >
-                            {profile.is_suspended ? 'Suspendu' : 'Actif'}
+                          <Badge className={profile.banned_at || profile.is_suspended ? 'bg-destructive/12 text-destructive' : 'bg-primary/12 text-primary'}>
+                            {profile.banned_at ? 'Banni' : profile.is_suspended ? 'Suspendu' : 'Actif'}
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
@@ -543,7 +565,8 @@ export default function AdminUsersPage() {
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
-                                onSelect={() => setSuspendTarget(profile)}
+                                disabled={profile.id === user?.id || Boolean(profile.banned_at)}
+                                onSelect={() => { setSuspendTarget(profile); setSuspendReason(''); }}
                                 className={profile.is_suspended ? '' : 'text-destructive'}
                               >
                                 {profile.is_suspended ? (
@@ -557,6 +580,14 @@ export default function AdminUsersPage() {
                                     Suspendre
                                   </>
                                 )}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={profile.id === user?.id}
+                                onSelect={() => { setBanTarget(profile); setBanReason(''); }}
+                                className={profile.banned_at ? '' : 'text-destructive'}
+                              >
+                                <Ban className="mr-2 h-4 w-4" />
+                                {profile.banned_at ? 'Lever le bannissement' : 'Bannir définitivement'}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -635,12 +666,8 @@ export default function AdminUsersPage() {
                     Inscrit le {formatDate(detailProfile.created_at)}
                   </p>
                 </div>
-                <Badge
-                  className={`ml-auto shrink-0 ${
-                    detailProfile.is_suspended ? 'bg-destructive/12 text-destructive' : 'bg-primary/12 text-primary'
-                  }`}
-                >
-                  {detailProfile.is_suspended ? 'Suspendu' : 'Actif'}
+                <Badge className={`ml-auto shrink-0 ${detailProfile.banned_at || detailProfile.is_suspended ? 'bg-destructive/12 text-destructive' : 'bg-primary/12 text-primary'}`}>
+                  {detailProfile.banned_at ? 'Banni' : detailProfile.is_suspended ? 'Suspendu' : 'Actif'}
                 </Badge>
               </div>
 
@@ -855,17 +882,46 @@ export default function AdminUsersPage() {
                 ? "Le professionnel pourra de nouveau accéder à son espace et publier des annonces."
                 : "Le compte ne pourra plus se connecter ni publier d'annonces. Les données sont conservées et l'action est réversible."}
             </AlertDialogDescription>
+            {suspendTarget && !suspendTarget.is_suspended && (
+              <div className="space-y-1.5">
+                <Label htmlFor="suspension-reason">Motif de suspension</Label>
+                <Input id="suspension-reason" value={suspendReason} onChange={(event) => setSuspendReason(event.target.value)} maxLength={500} />
+              </div>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction
-              disabled={suspending}
+              disabled={suspending || (!suspendTarget?.is_suspended && !suspendReason.trim())}
               onClick={(event) => {
                 event.preventDefault();
                 void confirmSuspend();
               }}
             >
               {suspending ? 'Traitement…' : suspendTarget?.is_suspended ? 'Réactiver' : 'Suspendre'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(banTarget)} onOpenChange={(open) => !open && setBanTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{banTarget?.banned_at ? 'Lever le bannissement ?' : 'Bannir définitivement ce compte ?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {banTarget?.banned_at ? 'Le compte retrouvera l’accès à la plateforme, sauf suspension active.' : 'Le compte sera bloqué et ses annonces masquées. Cette action est distincte d’une suspension temporaire.'}
+            </AlertDialogDescription>
+            {banTarget && !banTarget.banned_at && (
+              <div className="space-y-1.5">
+                <Label htmlFor="ban-reason">Motif du bannissement</Label>
+                <Input id="ban-reason" value={banReason} onChange={(event) => setBanReason(event.target.value)} maxLength={500} />
+              </div>
+            )}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction disabled={banning || (!banTarget?.banned_at && !banReason.trim())} onClick={(event) => { event.preventDefault(); void confirmBan(); }}>
+              {banning ? 'Traitement…' : banTarget?.banned_at ? 'Lever le bannissement' : 'Bannir'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
