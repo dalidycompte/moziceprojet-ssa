@@ -62,13 +62,26 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform 35 and build-tools
+      - name: Install Android SDK platform 35 and build-tools
         run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            echo "sdkmanager introuvable, installation des command-line tools..."
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip
+            rm -rf /tmp/cmdline-extract && mkdir -p /tmp/cmdline-extract
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdline-extract
+            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+            cp -r /tmp/cmdline-extract/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+          fi
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
