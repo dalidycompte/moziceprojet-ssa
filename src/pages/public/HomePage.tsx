@@ -251,6 +251,18 @@ export default function HomePage() {
     navigate(queryString ? `${target.path}?${queryString}` : target.path);
   };
 
+  const handleCategoryClick = (nextCategory: AccountType) => {
+    setCategory(nextCategory);
+    const target = ACCOUNT_TYPES.find((item) => item.value === nextCategory) ?? ACCOUNT_TYPES[0];
+    const params = new URLSearchParams();
+    params.set('country', countryCode);
+    if (city) params.set('city', city);
+    if (district) params.set('district', district);
+    if (keyword.trim()) params.set('q', keyword.trim());
+    const queryString = params.toString();
+    navigate(queryString ? `${target.path}?${queryString}` : target.path);
+  };
+
   const handleLocate = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       toast.error('La géolocalisation n’est pas disponible sur cet appareil. Saisissez votre ville manuellement.');
@@ -318,7 +330,7 @@ export default function HomePage() {
           className="rounded-lg border border-border bg-card p-4 shadow-hover md:p-6"
           aria-label="Recherche d’annonces"
         >
-          <Tabs value={category} onValueChange={(value) => setCategory(value as AccountType)}>
+            <Tabs value={category} onValueChange={(value) => handleCategoryClick(value as AccountType)}>
             <TabsList className="grid h-auto w-full grid-cols-2 gap-1 bg-muted p-1 md:grid-cols-4">
               {ACCOUNT_TYPES.map((item) => {
                 const Icon = CATEGORY_ICONS[item.value];
