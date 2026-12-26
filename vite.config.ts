@@ -4,7 +4,11 @@ import svgr from "vite-plugin-svgr";
 import path from "path";
 
 export default defineConfig({
-  base: "/mozice/",
+  // GitHub Pages sert le site sous /mozice/, tandis que Capacitor charge
+  // l’application depuis la racine locale de la WebView. Un chemin absolu
+  // /mozice/ laisse donc l’APK sur l’écran HTML « Chargement… » (404 sur le
+  // bundle JavaScript). Le build Android passe VITE_TARGET=android.
+  base: process.env.VITE_TARGET === "android" ? "/" : "/mozice/",
   plugins: [
     react(),
     svgr({
