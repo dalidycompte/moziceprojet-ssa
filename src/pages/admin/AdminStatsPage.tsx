@@ -1,6 +1,7 @@
 import { BarChart3, Eye, Heart, MessageSquare, RefreshCw, Star, TrendingUp, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StatCard } from '@/components/common/StatCard';
+import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -143,7 +144,7 @@ export default function AdminStatsPage() {
                   <SelectTrigger aria-label="Filtrer par pays"><SelectValue placeholder="Tous les pays" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tous les pays</SelectItem>
-                    {COUNTRIES.map((country) => <SelectItem key={country.code} value={country.code}>{country.name}</SelectItem>)}
+                    {COUNTRIES.map((country) => <SelectItem key={country.code} value={country.code}><CountryOptionLabel code={country.code} name={country.name} /></SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

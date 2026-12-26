@@ -26,6 +26,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -552,7 +553,7 @@ export default function RegisterPage() {
                     location.setCountryCode(code);
                   }} disabled={submitting}>
                     <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue /></SelectTrigger>
-                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}>{item.name} · {item.dialingCode}</SelectItem>)}</SelectContent>
+                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} dialingCode={item.dialingCode} /></SelectItem>)}</SelectContent>
                   </Select>
                 </div>
 

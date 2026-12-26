@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SoftIcon, type SoftIconTone } from '@/components/common/SoftIcon';
+import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
 import { ListingCard } from '@/components/public/ListingCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -341,7 +342,7 @@ export default function HomePage() {
               <Label htmlFor="home-country" className="mb-1.5 block text-xs font-medium text-muted-foreground">Pays</Label>
               <Select value={countryCode} onValueChange={(value) => { setCountryCode(value); setCity(''); setDistrict(''); }}>
                 <SelectTrigger id="home-country" className="min-h-12 md:min-h-10"><SelectValue /></SelectTrigger>
-                <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} /></SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="min-w-0">

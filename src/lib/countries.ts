@@ -64,3 +64,10 @@ export const COUNTRIES: CountryOption[] = [
 
 export const DEFAULT_COUNTRY_CODE = 'CG';
 export const getCountry = (code: string | null | undefined) => COUNTRIES.find((country) => country.code === code) ?? COUNTRIES.find((country) => country.code === DEFAULT_COUNTRY_CODE)!;
+
+/** Drapeau Unicode déterministe, visible sur navigateur et dans l’application mobile. */
+export function getCountryFlag(code: string): string {
+  const normalized = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(normalized)) return '🌍';
+  return String.fromCodePoint(...Array.from(normalized, (letter) => 127397 + letter.charCodeAt(0)));
+}

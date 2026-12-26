@@ -5,6 +5,7 @@ import {
   Download,
   History,
   Home,
+  Image,
   KeyRound,
   Palette,
   RefreshCw,
@@ -36,6 +37,7 @@ import {
   refreshSubscriptionStatuses,
   uploadAppRelease,
   updatePlatformSetting,
+  uploadImage,
 } from '@/services/api';
 import type { Json } from '@/types/database.types';
 import type { AdminLog, TrialOverview } from '@/types/types';
@@ -61,6 +63,7 @@ const ACTION_LABEL: Record<string, string> = {
   'settings.home_updated': "Page d'accueil mise à jour",
   'settings.payment_updated': 'Paramètres de paiement mis à jour',
   'settings.legal_updated': 'Documents légaux mis à jour',
+  'settings.info_pages_updated': 'Images des pages d’information mises à jour',
 };
 
 function asString(value: Json | undefined): string {
@@ -102,6 +105,24 @@ interface AppReleaseForm {
   version: string;
 }
 
+interface InfoPagesForm {
+  about_hero_image_url: string;
+  about_housing_image_url: string;
+  about_local_image_url: string;
+  about_mobility_image_url: string;
+  how_it_works_hero_image_url: string;
+  how_it_works_advice_image_url: string;
+}
+
+const INFO_IMAGE_FIELDS: { key: keyof InfoPagesForm; label: string; description: string }[] = [
+  { key: 'about_hero_image_url', label: 'À propos · image principale', description: 'Visuel affiché dans l’en-tête de la page.' },
+  { key: 'about_housing_image_url', label: 'À propos · hébergements', description: 'Carte dédiée aux hôtels et appartements.' },
+  { key: 'about_local_image_url', label: 'À propos · sorties et proximité', description: 'Carte dédiée aux restaurants et services locaux.' },
+  { key: 'about_mobility_image_url', label: 'À propos · mobilité', description: 'Carte dédiée aux véhicules de location.' },
+  { key: 'how_it_works_hero_image_url', label: 'Comment ça marche · image principale', description: 'Visuel du parcours de création de compte.' },
+  { key: 'how_it_works_advice_image_url', label: 'Comment ça marche · conseils', description: 'Visuel de la section des conseils.' },
+];
+
 export default function AdminSettingsPage() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -129,6 +150,11 @@ export default function AdminSettingsPage() {
   const [appRelease, setAppRelease] = useState<AppReleaseForm>({ url: '', version: '' });
   const [appFile, setAppFile] = useState<File | null>(null);
   const [hasMapsKey, setHasMapsKey] = useState(false);
+  const [infoPages, setInfoPages] = useState<InfoPagesForm>({
+    about_hero_image_url: '', about_housing_image_url: '', about_local_image_url: '', about_mobility_image_url: '',
+    how_it_works_hero_image_url: '', how_it_works_advice_image_url: '',
+  });
+  const [infoFiles, setInfoFiles] = useState<Partial<Record<keyof InfoPagesForm, File>>>({});
 
   const [logs, setLogs] = useState<AdminLog[]>([]);
   const [adminNames, setAdminNames] = useState<Map<string, string>>(new Map());
@@ -169,6 +195,15 @@ export default function AdminSettingsPage() {
         url: asString(settings.app_download_url),
         version: asString(settings.app_download_version),
       });
+      setInfoPages({
+        about_hero_image_url: asString(settings.about_hero_image_url),
+        about_housing_image_url: asString(settings.about_housing_image_url),
+        about_local_image_url: asString(settings.about_local_image_url),
+        about_mobility_image_url: asString(settings.about_mobility_image_url),
+        how_it_works_hero_image_url: asString(settings.how_it_works_hero_image_url),
+        how_it_works_advice_image_url: asString(settings.how_it_works_advice_image_url),
+      });
+      setInfoFiles({});
       setHasMapsKey(Boolean(asString(settings.maps_api_key)));
     } catch (err) {
       setError((err as Error).message);
@@ -262,6 +297,32 @@ export default function AdminSettingsPage() {
       ]);
       await logAction('settings.home_updated', { hero_title: home.hero_title.trim() });
       toast.success("Page d'accueil mise à jour.");
+      await loadLogs();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSavingTab(null);
+    }
+  };
+
+  const saveInfoPages = async () => {
+    if (!user?.id) {
+      toast.error('Votre session administrateur a expiré.');
+      return;
+    }
+    setSavingTab('info-pages');
+    try {
+      const next = { ...infoPages };
+      for (const field of INFO_IMAGE_FIELDS) {
+        const file = infoFiles[field.key];
+        if (file) next[field.key] = await uploadImage(file, user.id);
+      }
+      await Promise.all(Object.entries(next).map(([key, value]) => updatePlatformSetting(key, value.trim())));
+      setInfoPages(next);
+      setInfoFiles({});
+      await logAction('settings.info_pages_updated', { image_count: INFO_IMAGE_FIELDS.filter((field) => Boolean(next[field.key])).length });
+      toast.success('Les images des pages d’information sont enregistrées.');
+      await loadSettings();
       await loadLogs();
     } catch (err) {
       toast.error((err as Error).message);
@@ -442,6 +503,10 @@ export default function AdminSettingsPage() {
             <Home className="mr-1.5 h-3.5 w-3.5" />
             Page d'accueil
           </TabsTrigger>
+          <TabsTrigger value="info-pages" className="shrink-0">
+            <Image className="mr-1.5 h-3.5 w-3.5" />
+            Pages d’information
+          </TabsTrigger>
           <TabsTrigger value="payment" className="shrink-0">
             <CreditCard className="mr-1.5 h-3.5 w-3.5" />
             Cartes & paiement
@@ -594,6 +659,40 @@ export default function AdminSettingsPage() {
                 <Button disabled={savingTab === 'home'} onClick={() => void saveHome()}>
                   <Save className="mr-2 h-4 w-4" />
                   {savingTab === 'home' ? 'Enregistrement…' : 'Enregistrer'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="info-pages" className="mt-3">
+          <Card className="min-w-0 border-border shadow-card">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Images des pages d’information</CardTitle>
+              <CardDescription className="text-pretty">Choisissez une image depuis la galerie mobile ou les fichiers de votre ordinateur. Chaque image doit faire au maximum 2 Mo.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {INFO_IMAGE_FIELDS.map((field) => {
+                  const file = infoFiles[field.key];
+                  const preview = file ? URL.createObjectURL(file) : infoPages[field.key];
+                  return (
+                    <div key={field.key} className="space-y-2 rounded-lg border border-border p-3">
+                      <Label htmlFor={field.key}>{field.label}</Label>
+                      <p className="text-xs text-muted-foreground">{field.description}</p>
+                      <div className="aspect-video overflow-hidden rounded-md bg-muted">
+                        {preview ? <img src={preview} alt={field.label} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Aucune image configurée</div>}
+                      </div>
+                      <Input id={field.key} type="file" accept="image/*" onChange={(event) => setInfoFiles((files) => ({ ...files, [field.key]: event.target.files?.[0] }))} />
+                      {file ? <p className="text-xs text-muted-foreground">Fichier sélectionné : {file.name}</p> : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end">
+                <Button disabled={savingTab === 'info-pages'} onClick={() => void saveInfoPages()}>
+                  <Save className="mr-2 h-4 w-4" />
+                  {savingTab === 'info-pages' ? 'Téléversement…' : 'Enregistrer les images'}
                 </Button>
               </div>
             </CardContent>
