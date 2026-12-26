@@ -1,4 +1,4 @@
-import { Building2, Car, Clapperboard, Heart, Home, MapPin, Plus, UtensilsCrossed } from 'lucide-react';
+import { Building2, Car, Clapperboard, Download, Heart, Home, MapPin, Plus, UtensilsCrossed } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { BrandLogo } from '@/components/common/BrandLogo';
@@ -31,9 +31,10 @@ const PROFESSIONAL_ITEMS = [
 interface MobileBottomNavProps {
   isPro?: boolean;
   isAdmin?: boolean;
+  appDownloadUrl?: string;
 }
 
-export function MobileBottomNav({ isPro = false, isAdmin = false }: MobileBottomNavProps) {
+export function MobileBottomNav({ isPro = false, isAdmin = false, appDownloadUrl = '' }: MobileBottomNavProps) {
   const [plusOpen, setPlusOpen] = useState(false);
 
   return (
@@ -142,6 +143,17 @@ export function MobileBottomNav({ isPro = false, isAdmin = false }: MobileBottom
                 <Link to="/admin" onClick={() => setPlusOpen(false)} className="rounded-md px-2 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
                   Administration
                 </Link>
+              )}
+              {appDownloadUrl && (
+                <a
+                  href={appDownloadUrl}
+                  download="Mozice.apk"
+                  onClick={() => setPlusOpen(false)}
+                  className="mt-2 inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Télécharger l’application
+                </a>
               )}
             </div>
           </section>

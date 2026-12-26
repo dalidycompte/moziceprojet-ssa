@@ -284,7 +284,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      {!isNative && <footer className="mt-16 border-t border-border bg-card">
+      {!isNative && <footer className="mt-16 hidden border-t border-border bg-card md:block">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 md:grid-cols-4 md:px-6">
           <div className="md:col-span-2">
             <Link to="/" className="flex w-fit items-center" aria-label="Mozice — accueil">
@@ -329,7 +329,7 @@ export function PublicLayout() {
           )}
         </div>
       </footer>}
-      <MobileBottomNav isPro={isPro} isAdmin={isAdmin} />
+      <MobileBottomNav isPro={isPro} isAdmin={isAdmin} appDownloadUrl={appDownloadUrl} />
     </div>
   );
 }
