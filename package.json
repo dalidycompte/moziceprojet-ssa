@@ -6,7 +6,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "lint": ".rules/lint.sh",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test:visibility": "node scripts/test-public-listing-visibility.mjs"
   },
   "dependencies": {
     "@capacitor/android": "7.4.4",
