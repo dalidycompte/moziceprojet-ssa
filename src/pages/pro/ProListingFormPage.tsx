@@ -314,7 +314,8 @@ export default function ProListingFormPage() {
     setDraftChecked(true);
     const stored = readDraft<{ form: FormState; images: string[]; dishDrafts: DishDraft[] }>(draftKey);
     if (!stored?.value?.form) return;
-    setForm((current) => ({ ...current, ...stored.value.form }));
+    const lockedCategory = business?.account_type ?? profile?.account_type;
+    setForm((current) => ({ ...current, ...stored.value.form, ...(lockedCategory ? { category: lockedCategory } : {}) }));
     if (Array.isArray(stored.value.images)) setImages(stored.value.images);
     if (Array.isArray(stored.value.dishDrafts)) setDishDrafts(stored.value.dishDrafts);
     toast.success('Brouillon restauré : vous reprenez votre saisie là où vous l’aviez laissée.');
@@ -358,7 +359,8 @@ export default function ProListingFormPage() {
         // actualisation, reconnexion) perdait tout ce qu'il avait saisi.
         const stored = readDraft<{ form: FormState; images: string[]; dishDrafts: DishDraft[] }>(draftKey);
         if (stored?.value?.form) {
-          setForm((current) => ({ ...EMPTY_FORM, ...current, ...stored.value.form }));
+          const lockedCategory = biz?.account_type ?? profile?.account_type;
+          setForm((current) => ({ ...EMPTY_FORM, ...current, ...stored.value.form, ...(lockedCategory ? { category: lockedCategory } : {}) }));
           if (Array.isArray(stored.value.images)) setImages(stored.value.images);
           if (Array.isArray(stored.value.dishDrafts)) setDishDrafts(stored.value.dishDrafts);
           setDraftChecked(true);
