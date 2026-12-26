@@ -138,7 +138,7 @@ export function VideoFeed({ onClose, title = 'Vidéos' }: VideoFeedProps) {
   return (
     <div className="relative h-full w-full bg-black">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pb-6 pt-3">
-        <p className="pointer-events-auto text-sm font-semibold text-white">{title}</p>
+        {title ? <p className="pointer-events-auto text-sm font-semibold text-white">{title}</p> : null}
         {onClose && (
           <button
             type="button"
