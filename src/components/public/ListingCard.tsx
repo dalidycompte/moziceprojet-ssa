@@ -69,6 +69,16 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
           <Badge className="rounded-md bg-card/95 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur">
             {listingCategoryLabel(listing.category, listing.apartment_variant, listing.restaurant_variant, listing.simple_property_type)}
           </Badge>
+          {isCarRental && (
+            <Badge
+              className={cn(
+                'rounded-md text-[11px] font-semibold shadow-sm backdrop-blur',
+                RENTAL_AVAILABILITY_CLASS[listing.rental_availability] ?? RENTAL_AVAILABILITY_CLASS.available,
+              )}
+            >
+              {RENTAL_AVAILABILITY_LABEL[listing.rental_availability] ?? 'Disponible'}
+            </Badge>
+          )}
         </div>
         {price.amount !== null && (
           <span className="absolute right-2 top-2 rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm">
@@ -147,21 +157,9 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
 
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
           <span className="truncate text-xs text-muted-foreground">{listing.business_name ?? 'Mozice'}</span>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button asChild size="sm" variant="secondary">
-              <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
-            </Button>
-            {isCarRental && (
-              <Badge
-                className={cn(
-                  'rounded-md text-[10px] font-semibold',
-                  RENTAL_AVAILABILITY_CLASS[listing.rental_availability] ?? RENTAL_AVAILABILITY_CLASS.available,
-                )}
-              >
-                {RENTAL_AVAILABILITY_LABEL[listing.rental_availability] ?? 'Disponible'}
-              </Badge>
-            )}
-          </div>
+          <Button asChild size="sm" variant="secondary" className="shrink-0">
+            <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
+          </Button>
         </div>
       </div>
     </article>
