@@ -1,5 +1,6 @@
 import React from 'react';
-import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
+import { Navigate, Route, BrowserRouter, HashRouter, Routes } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
 import { NativePermissions } from '@/components/native/NativePermissions';
 import { RoleGuard } from '@/components/common/RoleGuard';
@@ -63,6 +64,7 @@ function ProListingsRoute() {
 }
 
 const App: React.FC = () => {
+  const Router = Capacitor.isNativePlatform() ? HashRouter : BrowserRouter;
   return (
     <Router basename={import.meta.env.BASE_URL}>
       <NativePermissions />
