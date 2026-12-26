@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { Navigate, Route, BrowserRouter, HashRouter, Routes } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
 import { NativePermissions } from '@/components/native/NativePermissions';
+import { NativeBackButton } from '@/components/native/NativeBackButton';
 import { RoleGuard } from '@/components/common/RoleGuard';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
@@ -68,6 +69,7 @@ const App: React.FC = () => {
   return (
     <Router basename={import.meta.env.BASE_URL}>
       <NativePermissions />
+      <NativeBackButton />
       <AuthProvider>
         <RouteGuard>
           <ScrollToTop />

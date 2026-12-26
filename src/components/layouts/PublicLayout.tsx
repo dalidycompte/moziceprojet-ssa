@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { MobileBottomNav } from '@/components/layouts/MobileBottomNav';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -259,7 +260,7 @@ export function PublicLayout() {
         </div>
       </header>
 
-      <main id="contenu-principal" tabIndex={-1} className="flex-1 focus:outline-none">
+      <main id="contenu-principal" tabIndex={-1} className="flex-1 pb-20 focus:outline-none md:pb-0">
         <Outlet />
       </main>
 
@@ -298,6 +299,7 @@ export function PublicLayout() {
           © {new Date().getFullYear()} Mozice. Tous droits réservés.
         </div>
       </footer>
+      <MobileBottomNav />
     </div>
   );
 }
