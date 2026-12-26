@@ -24,6 +24,8 @@ export const routes: RouteConfig[] = [
   { name: 'Tarifs', path: '/pricing', public: true },
   { name: 'Détail annonce', path: '/listing/:id', public: true },
   { name: 'Fiche établissement', path: '/business/:id', public: true },
+  { name: 'À propos de nous', path: '/about', public: true },
+  { name: 'Comment ça marche', path: '/how-it-works', public: true },
   { name: 'Vidéos', path: '/videos', public: true },
   { name: 'Mentions légales', path: '/legal', public: true },
   { name: 'Connexion', path: '/login', public: true },

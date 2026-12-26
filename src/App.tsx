@@ -45,8 +45,10 @@ import ProSettingsPage from '@/pages/pro/ProSettingsPage';
 import ProStatsPage from '@/pages/pro/ProStatsPage';
 import ProSubscriptionPage from '@/pages/pro/ProSubscriptionPage';
 import BusinessPage from '@/pages/public/BusinessPage';
+import AboutPage from '@/pages/public/AboutPage';
 import FavoritesPage from '@/pages/public/FavoritesPage';
 import HomePage from '@/pages/public/HomePage';
+import HowItWorksPage from '@/pages/public/HowItWorksPage';
 import LegalPage from '@/pages/public/LegalPage';
 import ListingDetailPage from '@/pages/public/ListingDetailPage';
 import NearbyPage from '@/pages/public/NearbyPage';
@@ -87,6 +89,8 @@ const App: React.FC = () => {
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/listing/:id" element={<ListingDetailPage />} />
               <Route path="/business/:id" element={<BusinessPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/how-it-works" element={<HowItWorksPage />} />
               <Route path="/legal" element={<LegalPage />} />
             </Route>
 

@@ -21,6 +21,8 @@ const EXPLORE_ITEMS = [
 ];
 
 const PROFESSIONAL_ITEMS = [
+  { label: 'À propos de nous', path: '/about' },
+  { label: 'Comment ça marche ?', path: '/how-it-works' },
   { label: 'Tarifs et abonnements', path: '/pricing' },
   { label: 'Publier mes annonces', path: '/register' },
   { label: 'Espace professionnel', path: '/login' },
