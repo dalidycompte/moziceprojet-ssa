@@ -554,7 +554,7 @@ export default function ListingDetailPage() {
         <Skeleton className="mt-4 h-8 w-3/4" />
         <Skeleton className="mt-2 h-4 w-1/2" />
         <Skeleton className="mt-5 aspect-[16/10] w-full rounded-lg md:aspect-[21/9]" />
-        {listing.category === 'apartment' && listing.apartment_variant === 'simple' && (
+        {listing?.category === 'apartment' && listing.apartment_variant === 'simple' && (
         <aside className="mt-4 rounded-lg border border-warning/50 bg-warning/10 p-4 text-sm leading-relaxed text-foreground" role="alert">
           Attention : ne versez aucune caution ni avance de loyer avant d'avoir visité le logement, vérifié les informations du propriétaire ou de l'agence et signé un document de décharge ou un contrat de location.
         </aside>
