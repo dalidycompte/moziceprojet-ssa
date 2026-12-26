@@ -138,28 +138,59 @@ export default function HomePage() {
   const [videos, setVideos] = useState<VideoFeedItem[]>([]);
   const [videoOpen, setVideoOpen] = useState(false);
   const [trialSettings, setTrialSettings] = useState<TrialSettings | null>(null);
+  const refreshInFlight = useRef<Promise<void> | null>(null);
+  const hasLoaded = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (silent = false) => {
+    if (refreshInFlight.current) return refreshInFlight.current;
+    const request = (async () => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const [home, categoryCounts, feed] = await Promise.all([
+          fetchHomeSections(countryCode),
+          fetchCategoryCounts(countryCode),
+          fetchVideoFeed(6).catch(() => [] as VideoFeedItem[]),
+        ]);
+        setSections(home);
+        setCounts(categoryCounts);
+        setVideos(feed);
+        setError(null);
+        hasLoaded.current = true;
+      } catch (loadError) {
+        if (!silent || !hasLoaded.current) {
+          setError((loadError as Error).message || 'Le chargement des annonces a échoué.');
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    })();
+    refreshInFlight.current = request;
     try {
-      const [home, categoryCounts, feed] = await Promise.all([
-        fetchHomeSections(countryCode),
-        fetchCategoryCounts(countryCode),
-        fetchVideoFeed(6).catch(() => [] as VideoFeedItem[]),
-      ]);
-      setSections(home);
-      setCounts(categoryCounts);
-      setVideos(feed);
-    } catch (loadError) {
-      setError((loadError as Error).message || 'Le chargement des annonces a échoué.');
+      await request;
     } finally {
-      setLoading(false);
+      refreshInFlight.current = null;
     }
   }, [countryCode]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') void load(true);
+    };
+    const interval = window.setInterval(refreshIfVisible, 60_000);
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [load]);
 
   useEffect(() => {

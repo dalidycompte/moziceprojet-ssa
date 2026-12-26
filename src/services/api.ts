@@ -37,18 +37,15 @@ const CARD_COLUMNS = `
   rating_avg, reviews_count, views_count, is_verified, is_sponsored,
   bedrooms, bathrooms, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
   fuel_type, vehicle_body_type, rental_availability, created_at,
-  businesses!listings_business_id_fkey(name),
-  listing_images!listing_images_listing_id_fkey(url, sort_order)
+  business_name, image_url
 `;
 
 type RawCard = Record<string, unknown> & {
-  businesses?: { name: string } | null;
-  listing_images?: { url: string; sort_order: number }[] | null;
+  business_name?: string | null;
+  image_url?: string | null;
 };
 
 function toCard(row: RawCard): ListingCardData {
-  const images = Array.isArray(row.listing_images) ? [...row.listing_images] : [];
-  images.sort((a, b) => a.sort_order - b.sort_order);
   return {
     id: row.id as string,
     business_id: row.business_id as string,
@@ -79,8 +76,8 @@ function toCard(row: RawCard): ListingCardData {
     vehicle_body_type: (row.vehicle_body_type as string) ?? null,
     rental_availability: (row.rental_availability as string) ?? 'available',
     created_at: row.created_at as string,
-    business_name: row.businesses?.name ?? null,
-    image_url: images[0]?.url ?? null,
+    business_name: (row.business_name as string) ?? null,
+    image_url: (row.image_url as string) ?? null,
   };
 }
 
@@ -129,7 +126,7 @@ export async function fetchDistricts(cityName?: string, countryCode?: string) {
 export async function searchListings(filters: SearchFilters = {}): Promise<ListingCardData[]> {
   const limit = filters.limit ?? 12;
   const offset = filters.offset ?? 0;
-  let query = supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published');
+  let query = supabase.from('public_listings').select(CARD_COLUMNS);
 
   if (filters.countryCode) query = query.eq('country_code', filters.countryCode);
   if (filters.category) query = query.eq('category', filters.category);
@@ -172,7 +169,7 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
 
 export async function fetchHomeSections(countryCode?: string) {
   const base = () => {
-    let query = supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published');
+    let query = supabase.from('public_listings').select(CARD_COLUMNS);
     if (countryCode) query = query.eq('country_code', countryCode);
     return query;
   };
@@ -196,7 +193,7 @@ export async function fetchCategoryCounts(countryCode?: string): Promise<Record<
   const counts: Record<AccountType, number> = { hotel: 0, apartment: 0, restaurant: 0, car_rental: 0 };
   const results = await Promise.all(
     (Object.keys(counts) as AccountType[]).map((category) => {
-      let query = supabase.from('listings').select('id', { count: 'exact', head: true }).eq('status', 'published').eq('category', category);
+      let query = supabase.from('public_listings').select('id', { count: 'exact', head: true }).eq('category', category);
       if (countryCode) query = query.eq('country_code', countryCode);
       return query;
     }),
@@ -283,17 +280,21 @@ export async function fetchListingReviews(listingId: string): Promise<Review[]> 
 /* ------------------------------------------------------------------ */
 
 export async function fetchFavorites(userId: string): Promise<ListingCardData[]> {
-  const { data, error } = await supabase
+  const { data: favorites, error: favoritesError } = await supabase
     .from('favorites')
-    .select(`listing_id, listings!favorites_listing_id_fkey(${CARD_COLUMNS})`)
+    .select('listing_id, created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(60);
+  if (favoritesError) throw favoritesError;
+  const ids = (favorites ?? []).map((row) => row.listing_id);
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('public_listings').select(CARD_COLUMNS).in('id', ids).limit(60);
   if (error) throw error;
+  const order = new Map(ids.map((id, index) => [id, index]));
   return (data ?? [])
-    .map((row) => (row as unknown as { listings: RawCard | null }).listings)
-    .filter((row): row is RawCard => Boolean(row))
-    .map(toCard);
+    .map((row) => toCard(row as RawCard))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
 
 export async function fetchFavoriteIds(userId: string): Promise<string[]> {
@@ -317,10 +318,9 @@ export async function fetchListingsByIds(ids: string[]): Promise<ListingCardData
   const unique = Array.from(new Set(ids.filter(Boolean))).slice(0, 60);
   if (unique.length === 0) return [];
   const { data, error } = await supabase
-    .from('listings')
+    .from('public_listings')
     .select(CARD_COLUMNS)
     .in('id', unique)
-    .eq('status', 'published')
     .limit(60);
   if (error) throw error;
   const order = new Map(unique.map((id, index) => [id, index]));

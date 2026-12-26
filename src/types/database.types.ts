@@ -1490,6 +1490,12 @@ export type Database = {
       }
     }
     Views: {
+      public_listings: {
+        Row: { [key: string]: unknown }
+        Insert: { [key: string]: unknown }
+        Update: { [key: string]: unknown }
+        Relationships: []
+      }
       public_profiles: {
         Row: {
           avatar_url: string | null
