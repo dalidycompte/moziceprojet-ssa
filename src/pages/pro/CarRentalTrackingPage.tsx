@@ -318,8 +318,8 @@ export default function CarRentalTrackingPage() {
                     <Crosshair className="mr-2 h-4 w-4" />
                     Trouver le véhicule
                   </Button>
-                  <Button type="button" variant="outline" onClick={useMyPosition} disabled={geo.loading}>
-                    {geo.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Navigation className="mr-2 h-4 w-4" />}
+                  <Button type="button" variant="outline" onClick={useMyPosition} disabled={geo.status === 'locating'}>
+                    {geo.status === 'locating' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Navigation className="mr-2 h-4 w-4" />}
                     Utiliser ma position
                   </Button>
                 </div>

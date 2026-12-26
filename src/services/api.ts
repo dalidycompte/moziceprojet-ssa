@@ -296,7 +296,7 @@ export async function fetchFavorites(userId: string): Promise<ListingCardData[]>
   if (error) throw error;
   const order = new Map(ids.map((id, index) => [id, index]));
   return (data ?? [])
-    .map((row) => toCard(row as RawCard))
+    .map((row) => toCard(row as unknown as RawCard))
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
 

@@ -4,8 +4,10 @@ import {
   ChevronDown,
   Clapperboard,
   Download,
+  CircleHelp,
   Heart,
   Home,
+  Info,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -47,6 +49,8 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
+  { label: 'À propos de nous', path: '/about', icon: Info },
+  { label: 'Comment ça marche ?', path: '/how-it-works', icon: CircleHelp },
   { label: 'Tarifs', path: '/pricing', icon: Tag },
   { label: 'À proximité', path: '/nearby', icon: MapPin },
   { label: 'Vidéos', path: '/videos', icon: Clapperboard },
@@ -307,6 +311,8 @@ export function PublicLayout() {
           <div>
             <p className="text-sm font-semibold">Professionnels</p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+              <li><Link to="/about" className="hover:text-foreground">À propos de nous</Link></li>
+              <li><Link to="/how-it-works" className="hover:text-foreground">Comment ça marche ?</Link></li>
               <li><Link to="/pricing" className="hover:text-foreground">Tarifs et abonnements</Link></li>
               <li><Link to="/register" className="hover:text-foreground">Publier mes annonces</Link></li>
               <li><Link to="/login" className="hover:text-foreground">Espace professionnel</Link></li>

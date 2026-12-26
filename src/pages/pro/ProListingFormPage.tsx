@@ -842,7 +842,10 @@ export default function ProListingFormPage() {
                       openingHours: form.openingHours,
                     });
                     update('description', generated);
-                    setErrors((current) => ({ ...current, description: undefined }));
+                    setErrors((current) => {
+                      const { description: _description, ...rest } = current;
+                      return rest;
+                    });
                     toast.success(form.description.trim() ? 'Nouvelle description générée' : 'Description générée');
                   }}
                 >
@@ -872,7 +875,7 @@ export default function ProListingFormPage() {
             value={toCarRentalForm(form)}
             currency={form.currency}
             errors={errors}
-            onChange={(key, next) => update(key, next)}
+            onChange={(key, next) => update(key as keyof FormState, next as never)}
           />
         )}
 
