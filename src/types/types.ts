@@ -77,6 +77,7 @@ export interface ListingDetail extends Listing {
 
 export interface SearchFilters {
   category?: AccountType;
+  countryCode?: string;
   city?: string;
   district?: string;
   query?: string;

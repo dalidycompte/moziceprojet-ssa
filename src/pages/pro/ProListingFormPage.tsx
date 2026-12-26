@@ -2,9 +2,11 @@ import { AlertCircle, ArrowLeft, Loader2, LocateFixed, MapPin, Pencil, Plus, Sav
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { DraftIndicator } from '@/components/common/DraftIndicator';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ImageUploader } from '@/components/common/ImageUploader';
 import { VideoUploader } from '@/components/common/VideoUploader';
+import { type CarRentalFormState, CarRentalListingForm } from '@/components/pro/CarRentalListingForm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,10 +25,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
-import { DraftIndicator } from '@/components/common/DraftIndicator';
-import { useFormDraft, readDraft } from '@/hooks/use-form-draft';
+import { readDraft, useFormDraft } from '@/hooks/use-form-draft';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { CarRentalListingForm, type CarRentalFormState } from '@/components/pro/CarRentalListingForm';
 import { ACCOUNT_TYPES, AMENITY_OPTIONS, CATEGORY_LABEL, SERVICE_OPTIONS } from '@/lib/constants';
 import { generateListingDescription } from '@/lib/description-generator';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,6 @@ import {
   deleteDish,
   fetchCities,
   fetchDishes,
-  fetchDistricts,
   fetchListingById,
   fetchListingImages,
   fetchMyBusiness,
@@ -272,7 +271,6 @@ export default function ProListingFormPage() {
   const [removedDishIds, setRemovedDishIds] = useState<string[]>([]);
   const [business, setBusiness] = useState<Business | null>(null);
   const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
-  const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -305,7 +303,7 @@ export default function ProListingFormPage() {
     setLoading(true);
     setNotFound(false);
     try {
-      const [biz, cityRows] = await Promise.all([fetchMyBusiness(user.id), fetchCities()]);
+      const [biz, cityRows] = await Promise.all([fetchMyBusiness(user.id), fetchCities(profile?.country_code ?? undefined)]);
       setBusiness(biz);
       setCities(Array.isArray(cityRows) ? cityRows : []);
 
@@ -364,7 +362,7 @@ export default function ProListingFormPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, id, draftKey, profile?.account_type, profile?.phone, profile?.city]);
+  }, [user, id, draftKey, profile?.account_type, profile?.phone, profile?.city, profile?.country_code]);
 
   useEffect(() => {
     void load();
@@ -384,26 +382,6 @@ export default function ProListingFormPage() {
     if (isEdit) return;
     geo.request();
   }, [isEdit, geo.request]);
-
-  useEffect(() => {
-    let active = true;
-    if (!form.city) {
-      setDistricts([]);
-      return () => {
-        active = false;
-      };
-    }
-    fetchDistricts(form.city)
-      .then((rows) => {
-        if (active) setDistricts(Array.isArray(rows) ? rows : []);
-      })
-      .catch(() => {
-        if (active) setDistricts([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [form.city]);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -531,7 +509,8 @@ export default function ProListingFormPage() {
         category: form.category,
         description: form.description.trim(),
         video_url: form.videoUrl.trim() || null,
-        city: form.city || null,
+        city: form.city.trim() || null,
+        country_code: profile?.country_code ?? 'CG',
         district: form.district || null,
         street: form.street.trim() || null,
         address: form.address.trim() || null,
@@ -836,48 +815,15 @@ export default function ProListingFormPage() {
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="min-w-0 space-y-2">
-                <Label>Ville *</Label>
-                <Select
-                  value={form.city || 'none'}
-                  onValueChange={(value) => {
-                    update('city', value === 'none' ? '' : value);
-                    update('district', '');
-                  }}
-                >
-                  <SelectTrigger className={errors.city ? 'border-destructive' : undefined}>
-                    <SelectValue placeholder="Choisir une ville" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Non précisée</SelectItem>
-                    {cities.map((city) => (
-                      <SelectItem key={city.id} value={city.name}>
-                        {city.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="listing-city">Ville *</Label>
+                <Input id="listing-city" list="listing-cities" value={form.city} onChange={(event) => { update('city', event.target.value); update('district', ''); setErrors((current) => ({ ...current, city: undefined })); }} placeholder="Choisir ou saisir une ville" aria-invalid={Boolean(errors.city)} className={errors.city ? 'border-destructive' : undefined} />
+                <datalist id="listing-cities">{cities.map((city) => <option key={city.id} value={city.name} />)}</datalist>
                 {errors.city && <p className="text-xs text-destructive">{errors.city}</p>}
               </div>
 
               <div className="min-w-0 space-y-2">
-                <Label>Quartier</Label>
-                <Select
-                  value={form.district || 'none'}
-                  onValueChange={(value) => update('district', value === 'none' ? '' : value)}
-                  disabled={!form.city || districts.length === 0}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={form.city ? 'Choisir un quartier' : 'Choisissez d’abord une ville'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Non précisé</SelectItem>
-                    {districts.map((district) => (
-                      <SelectItem key={district.id} value={district.name}>
-                        {district.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="listing-district">Quartier</Label>
+                <Input id="listing-district" value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Saisir le quartier" />
               </div>
             </div>
 

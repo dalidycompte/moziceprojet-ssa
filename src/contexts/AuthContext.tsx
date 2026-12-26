@@ -41,6 +41,7 @@ export interface SignUpPayload {
   lastName: string;
   username: string;
   city: string;
+  countryCode: string;
   phone: string;
   accountType: AccountType;
   secretQuestion: string;
@@ -217,6 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             last_name: payload.lastName,
             username,
             city: payload.city,
+            country_code: payload.countryCode,
             account_type: payload.accountType,
           },
         },
@@ -228,6 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .from('profiles')
           .update({
             phone: payload.phone,
+            country_code: payload.countryCode,
             secret_question: payload.secretQuestion,
             secret_answer_hash: answerHash,
             secret_phrase_hash: phraseHash,

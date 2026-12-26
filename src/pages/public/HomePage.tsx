@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useFavoriteToggle } from '@/lib/favorites';
 import { toast } from 'sonner';
 import { SoftIcon, type SoftIconTone } from '@/components/common/SoftIcon';
 import { ListingCard } from '@/components/public/ListingCard';
@@ -28,7 +27,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VideoFeed } from '@/components/videos/VideoFeed';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { ACCOUNT_TYPES } from '@/lib/constants';
+import { COUNTRIES } from '@/lib/countries';
+import { useFavoriteToggle } from '@/lib/favorites';
 import { fetchCategoryCounts, fetchCities, fetchDistricts, fetchHomeSections, fetchVideoFeed } from '@/services/api';
 import type { AccountType, ListingCardData, VideoFeedItem } from '@/types/types';
 
@@ -120,6 +122,7 @@ function HomeSkeleton() {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const { countryCode, country, setCountryCode } = useCountryLocation();
   const [sections, setSections] = useState<HomeSections | null>(null);
   const [counts, setCounts] = useState<Record<AccountType, number> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -140,8 +143,8 @@ export default function HomePage() {
     setError(null);
     try {
       const [home, categoryCounts, feed] = await Promise.all([
-        fetchHomeSections(),
-        fetchCategoryCounts(),
+        fetchHomeSections(countryCode),
+        fetchCategoryCounts(countryCode),
         fetchVideoFeed(6).catch(() => [] as VideoFeedItem[]),
       ]);
       setSections(home);
@@ -152,7 +155,7 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [countryCode]);
 
   useEffect(() => {
     void load();
@@ -160,7 +163,7 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    fetchCities()
+    fetchCities(countryCode)
       .then((rows) => {
         if (active) setCities(rows.map((row) => ({ id: row.id, name: row.name })));
       })
@@ -170,7 +173,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [countryCode]);
 
   useEffect(() => {
     if (!city) {
@@ -178,7 +181,7 @@ export default function HomePage() {
       return;
     }
     let active = true;
-    fetchDistricts(city)
+    fetchDistricts(city, countryCode)
       .then((rows) => {
         if (active) setDistricts(rows.map((row) => ({ id: row.id, name: row.name })));
       })
@@ -188,12 +191,13 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [city]);
+  }, [city, countryCode]);
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = ACCOUNT_TYPES.find((item) => item.value === category) ?? ACCOUNT_TYPES[0];
     const params = new URLSearchParams();
+    params.set('country', countryCode);
     if (city) params.set('city', city);
     if (district) params.set('district', district);
     if (keyword.trim()) params.set('q', keyword.trim());
@@ -286,10 +290,17 @@ export default function HomePage() {
             </TabsList>
           </Tabs>
 
-          <div className="mt-4 grid gap-3 md:grid-cols-4">
+          <div className="mt-4 grid gap-3 md:grid-cols-5">
+            <div className="min-w-0">
+              <Label htmlFor="home-country" className="mb-1.5 block text-xs font-medium text-muted-foreground">Pays</Label>
+              <Select value={countryCode} onValueChange={(value) => { setCountryCode(value); setCity(''); setDistrict(''); }}>
+                <SelectTrigger id="home-country" className="min-h-12 md:min-h-10"><SelectValue /></SelectTrigger>
+                <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             <div className="min-w-0">
               <Label htmlFor="home-city" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Destination
+                Ville · {country.name}
               </Label>
               <Select
                 value={city || 'all'}
@@ -368,6 +379,9 @@ export default function HomePage() {
               Autour de vous, en un clic
             </span>
           </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            Pays estimé à partir de l’adresse IP pour adapter les annonces; Mozice ne stocke pas l’adresse IP. Vous pouvez changer de pays ci-dessus.
+          </p>
         </form>
       </div>
 

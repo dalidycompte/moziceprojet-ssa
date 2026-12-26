@@ -1,6 +1,7 @@
 import { AlertCircle, Building2, Loader2, LocateFixed, MapPin, Save } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { DraftIndicator } from '@/components/common/DraftIndicator';
 import { ImageUploader } from '@/components/common/ImageUploader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,11 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
-import { DraftIndicator } from '@/components/common/DraftIndicator';
-import { useFormDraft, readDraft } from '@/hooks/use-form-draft';
+import { readDraft, useFormDraft } from '@/hooks/use-form-draft';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { ACCOUNT_TYPES, CATEGORY_LABEL } from '@/lib/constants';
-import { createBusiness, fetchCities, fetchDistricts, fetchMyBusiness, updateBusiness } from '@/services/api';
+import { getCountry } from '@/lib/countries';
+import { createBusiness, fetchCities, fetchMyBusiness, updateBusiness } from '@/services/api';
 import type { AccountType, Business } from '@/types/types';
 
 interface FormState {
@@ -75,7 +76,6 @@ export default function ProProfilePage() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [cities, setCities] = useState<{ id: string; name: string; country: string }[]>([]);
-  const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export default function ProProfilePage() {
     setLoading(true);
     setError(null);
     try {
-      const [biz, cityRows] = await Promise.all([fetchMyBusiness(user.id), fetchCities()]);
+      const [biz, cityRows] = await Promise.all([fetchMyBusiness(user.id), fetchCities(profile?.country_code ?? undefined)]);
       setCities(Array.isArray(cityRows) ? cityRows : []);
       setBusiness(biz);
       // Le brouillon local (saisie non encore enregistrée) prime sur les
@@ -126,31 +126,11 @@ export default function ProProfilePage() {
     } finally {
       setLoading(false);
     }
-  }, [user, draftKey, profile?.account_type, profile?.phone, profile?.city]);
+  }, [user, draftKey, profile?.account_type, profile?.phone, profile?.city, profile?.country_code]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    let active = true;
-    if (!form.city) {
-      setDistricts([]);
-      return () => {
-        active = false;
-      };
-    }
-    fetchDistricts(form.city)
-      .then((rows) => {
-        if (active) setDistricts(Array.isArray(rows) ? rows : []);
-      })
-      .catch(() => {
-        if (active) setDistricts([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [form.city]);
 
   useEffect(() => {
     if (!geo.position) return;
@@ -180,6 +160,7 @@ export default function ProProfilePage() {
         description: form.description.trim() || null,
         address: form.address.trim() || null,
         city: form.city || null,
+        country_code: profile?.country_code ?? 'CG',
         district: form.district || null,
         street: form.street.trim() || null,
         phone: form.phone.trim() || null,
@@ -199,6 +180,7 @@ export default function ProProfilePage() {
           name: payload.name,
           accountType: form.accountType,
           city: payload.city ?? undefined,
+          countryCode: profile?.country_code ?? 'CG',
           phone: payload.phone ?? undefined,
         });
         await updateBusiness(created.id, payload);
@@ -358,6 +340,7 @@ export default function ProProfilePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Pays : <span className="font-medium text-foreground">{getCountry(profile?.country_code).name}</span></p>
             <div className="space-y-2">
               <Label htmlFor="pro-address">Adresse</Label>
               <Input
@@ -370,47 +353,14 @@ export default function ProProfilePage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="min-w-0 space-y-2">
-                <Label>Ville</Label>
-                <Select
-                  value={form.city || 'none'}
-                  onValueChange={(value) => {
-                    update('city', value === 'none' ? '' : value);
-                    update('district', '');
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choisir une ville" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Non précisée</SelectItem>
-                    {cities.map((city) => (
-                      <SelectItem key={city.id} value={city.name}>
-                        {city.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="pro-city">Ville</Label>
+                <Input id="pro-city" list="pro-cities" value={form.city} onChange={(event) => { update('city', event.target.value); update('district', ''); }} placeholder="Choisir ou saisir une ville" />
+                <datalist id="pro-cities">{cities.map((city) => <option key={city.id} value={city.name} />)}</datalist>
               </div>
 
               <div className="min-w-0 space-y-2">
-                <Label>Quartier</Label>
-                <Select
-                  value={form.district || 'none'}
-                  onValueChange={(value) => update('district', value === 'none' ? '' : value)}
-                  disabled={!form.city || districts.length === 0}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={form.city ? 'Choisir un quartier' : 'Choisissez d’abord une ville'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Non précisé</SelectItem>
-                    {districts.map((district) => (
-                      <SelectItem key={district.id} value={district.name}>
-                        {district.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="pro-district">Quartier</Label>
+                <Input id="pro-district" value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Saisir le quartier" />
               </div>
             </div>
 

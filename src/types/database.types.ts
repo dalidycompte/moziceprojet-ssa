@@ -130,6 +130,7 @@ export type Database = {
           address: string | null
           banner_url: string | null
           city: string | null
+          country_code: string
           created_at: string
           description: string | null
           district: string | null
@@ -153,6 +154,7 @@ export type Database = {
           address?: string | null
           banner_url?: string | null
           city?: string | null
+          country_code?: string
           created_at?: string
           description?: string | null
           district?: string | null
@@ -175,6 +177,7 @@ export type Database = {
           address?: string | null
           banner_url?: string | null
           city?: string | null
+          country_code?: string
           created_at?: string
           description?: string | null
           district?: string | null
@@ -212,6 +215,7 @@ export type Database = {
       cities: {
         Row: {
           country: string
+          country_code: string
           id: string
           is_active: boolean
           name: string
@@ -219,16 +223,30 @@ export type Database = {
         ComputedFields: never
         Insert: {
           country?: string
+          country_code?: string
           id?: string
           is_active?: boolean
           name: string
         }
         Update: {
           country?: string
+          country_code?: string
           id?: string
           is_active?: boolean
           name?: string
         }
+        Relationships: []
+      }
+      countries: {
+        Row: { code: string; dialing_code: string; name: string }
+        Insert: { code: string; dialing_code: string; name: string }
+        Update: { code?: string; dialing_code?: string; name?: string }
+        Relationships: []
+      }
+      visitor_country_events: {
+        Row: { country_code: string; created_at: string; event_date: string; id: string; user_id: string | null; visitor_id: string }
+        Insert: { country_code: string; created_at?: string; event_date?: string; id?: string; user_id?: string | null; visitor_id: string }
+        Update: { country_code?: string; created_at?: string; event_date?: string; id?: string; user_id?: string | null; visitor_id?: string }
         Relationships: []
       }
       conversations: {
@@ -501,6 +519,7 @@ export type Database = {
           business_id: string
           category: Database["public"]["Enums"]["account_type"]
           city: string | null
+          country_code: string
           conditions: string | null
           created_at: string
           currency: string
@@ -554,6 +573,7 @@ export type Database = {
           business_id: string
           category: Database["public"]["Enums"]["account_type"]
           city?: string | null
+          country_code?: string
           conditions?: string | null
           created_at?: string
           currency?: string
@@ -606,6 +626,7 @@ export type Database = {
           business_id?: string
           category?: Database["public"]["Enums"]["account_type"]
           city?: string | null
+          country_code?: string
           conditions?: string | null
           created_at?: string
           currency?: string
@@ -896,6 +917,7 @@ export type Database = {
           banned_at: string | null
           ban_reason: string | null
           city: string | null
+          country_code: string
           created_at: string
           email: string | null
           first_name: string | null
@@ -919,6 +941,7 @@ export type Database = {
           banned_at?: string | null
           ban_reason?: string | null
           city?: string | null
+          country_code?: string
           created_at?: string
           email?: string | null
           first_name?: string | null
@@ -941,6 +964,7 @@ export type Database = {
           banned_at?: string | null
           ban_reason?: string | null
           city?: string | null
+          country_code?: string
           created_at?: string
           email?: string | null
           first_name?: string | null
@@ -1496,6 +1520,7 @@ export type Database = {
       }
     }
     Functions: {
+      record_visitor_country: { Args: { p_country_code: string; p_visitor_id: string }; Returns: undefined }
       add_video_comment: {
         Args: {
           p_author_name: string

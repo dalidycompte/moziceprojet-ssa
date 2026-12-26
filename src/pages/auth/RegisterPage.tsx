@@ -34,7 +34,9 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { ACCOUNT_TYPES, SECRET_QUESTIONS } from '@/lib/constants';
+import { COUNTRIES, getCountry } from '@/lib/countries';
 import { cn } from '@/lib/utils';
 import { createBusiness, fetchCities, fetchTrialSettings } from '@/services/api';
 import type { AccountType } from '@/types/types';
@@ -72,6 +74,7 @@ interface RegisterForm {
   lastName: string;
   username: string;
   city: string;
+  countryCode: string;
   phone: string;
   email: string;
   accountType: AccountType | '';
@@ -89,7 +92,8 @@ const INITIAL_FORM: RegisterForm = {
   lastName: '',
   username: '',
   city: '',
-  phone: '',
+  countryCode: 'CG',
+  phone: '+242 ',
   email: '',
   accountType: '',
   password: '',
@@ -227,6 +231,7 @@ function StepIndicator({ current }: { current: number }) {
 
 export default function RegisterPage() {
   const { signUp, user, refreshProfile } = useAuth();
+  const location = useCountryLocation();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -242,9 +247,18 @@ export default function RegisterPage() {
     name: string;
     accountType: AccountType;
     city: string;
+    countryCode: string;
     phone: string;
   } | null>(null);
   const setupStartedRef = useRef(false);
+
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      countryCode: location.countryCode,
+      phone: !current.phone.trim() || /^\+\d{1,4}\s*$/.test(current.phone) ? `${location.country.dialingCode} ` : current.phone,
+    }));
+  }, [location.countryCode, location.country.dialingCode]);
 
   useEffect(() => {
     let active = true;
@@ -262,7 +276,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     let active = true;
-    fetchCities()
+    fetchCities(form.countryCode)
       .then((data) => {
         if (active) setCities(data);
       })
@@ -275,7 +289,7 @@ export default function RegisterPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [form.countryCode]);
 
   /* Once the session is live, create the professional record and open the dashboard. */
   useEffect(() => {
@@ -288,6 +302,7 @@ export default function RegisterPage() {
           name: pendingSetup.name,
           accountType: pendingSetup.accountType,
           city: pendingSetup.city,
+          countryCode: pendingSetup.countryCode,
           phone: pendingSetup.phone,
         });
       } catch (error) {
@@ -349,6 +364,7 @@ export default function RegisterPage() {
       lastName: form.lastName.trim(),
       username: normalizeUsername(form.username),
       city: form.city,
+      countryCode: form.countryCode,
       phone: form.phone.trim(),
       accountType: form.accountType as AccountType,
       secretQuestion: form.secretQuestion,
@@ -374,6 +390,7 @@ export default function RegisterPage() {
       name: `${form.firstName.trim()} ${form.lastName.trim()}`,
       accountType: form.accountType as AccountType,
       city: form.city,
+      countryCode: form.countryCode,
       phone: form.phone.trim(),
     });
   }
@@ -526,33 +543,28 @@ export default function RegisterPage() {
 
                 <SectionTitle icon={MapPin} title="Coordonnées" hint="Ville, téléphone et e-mail" />
 
+                <div className="space-y-1.5">
+                  <FieldLabel htmlFor="reg-country" required>Pays</FieldLabel>
+                  <Select value={form.countryCode} onValueChange={(code) => {
+                    const dial = getCountry(code).dialingCode;
+                    update('countryCode', code);
+                    update('phone', `${dial} `);
+                    location.setCountryCode(code);
+                  }} disabled={submitting}>
+                    <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue /></SelectTrigger>
+                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}>{item.name} · {item.dialingCode}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="space-y-1.5">
-                    <FieldLabel htmlFor="reg-city" required>
-                      Ville
-                    </FieldLabel>
-                    <Select
-                      value={form.city}
-                      onValueChange={(value) => update('city', value)}
-                      disabled={citiesLoading || submitting}
-                    >
-                      <SelectTrigger
-                        id="reg-city"
-                        className={FIELD_CLASS}
-                        aria-invalid={Boolean(errors.city)}
-                      >
-                        <SelectValue
-                          placeholder={citiesLoading ? 'Chargement des villes…' : 'Sélectionnez votre ville'}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {cities.map((city) => (
-                          <SelectItem key={city.id} value={city.name}>
-                            {city.country ? `${city.name} · ${city.country}` : city.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FieldLabel htmlFor="reg-city" required>Ville</FieldLabel>
+                    <Input id="reg-city" list="reg-city-options" autoComplete="address-level2"
+                      placeholder={citiesLoading ? 'Saisissez votre ville' : 'Choisissez ou saisissez une ville'}
+                      value={form.city} onChange={(event) => update('city', event.target.value)}
+                      className={FIELD_CLASS} disabled={submitting} aria-invalid={Boolean(errors.city)} required />
+                    <datalist id="reg-city-options">{cities.map((city) => <option key={city.id} value={city.name} />)}</datalist>
+                    <p className="text-[11px] text-muted-foreground">La liste ne contient que les villes du pays choisi; une autre ville peut être saisie.</p>
                     <FieldError message={errors.city} />
                   </div>
 
@@ -579,6 +591,8 @@ export default function RegisterPage() {
                     <FieldError message={errors.phone} />
                   </div>
                 </div>
+
+                <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">La détection du pays est estimée par adresse IP; Mozice ne conserve pas l’adresse IP. Vous pouvez modifier ce choix ci-dessus.</p>
 
                 <div className="space-y-1.5">
                   <FieldLabel htmlFor="reg-email" required>

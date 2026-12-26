@@ -64,6 +64,7 @@ import {
   PAGE_SIZE,
   SUBSCRIPTION_STATUS_LABEL,
 } from '@/lib/constants';
+import { COUNTRIES, getCountry } from '@/lib/countries';
 import { formatCurrency, formatDate, initials } from '@/lib/format';
 import {
   fetchPaymentsWithPlan,
@@ -126,6 +127,7 @@ export default function AdminUsersPage() {
 
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('all');
+  const [countryFilter, setCountryFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -194,6 +196,12 @@ export default function AdminUsersPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
   }, [profiles, businesses]);
 
+  const representedCountries = useMemo(() => {
+    const codes = new Set<string>();
+    profiles.forEach((profile) => { const code = profile.country_code ?? businessByOwner.get(profile.id)?.country_code; if (code) codes.add(code); });
+    return COUNTRIES.filter((country) => codes.has(country.code));
+  }, [profiles, businessByOwner]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return profiles.filter((profile) => {
@@ -205,21 +213,23 @@ export default function AdminUsersPage() {
         (profile.username ?? '').toLowerCase().includes(term) ||
         (profile.email ?? '').toLowerCase().includes(term);
       const city = profile.city ?? business?.city ?? '';
+      const countryCode = profile.country_code ?? business?.country_code ?? '';
       const category = profile.account_type ?? business?.account_type ?? '';
       const matchesCity = cityFilter === 'all' || city === cityFilter;
+      const matchesCountry = countryFilter === 'all' || countryCode === countryFilter;
       const matchesCategory = categoryFilter === 'all' || category === categoryFilter;
       const matchesRole = roleFilter === 'all' || profile.role === roleFilter;
       const banned = Boolean(profile.banned_at);
       const matchesStatus =
         statusFilter === 'all' ||
         (statusFilter === 'banned' ? banned : statusFilter === 'suspended' ? profile.is_suspended && !banned : !profile.is_suspended && !banned);
-      return matchesSearch && matchesCity && matchesCategory && matchesRole && matchesStatus;
+      return matchesSearch && matchesCity && matchesCountry && matchesCategory && matchesRole && matchesStatus;
     });
-  }, [profiles, businessByOwner, search, cityFilter, categoryFilter, roleFilter, statusFilter]);
+  }, [profiles, businessByOwner, search, cityFilter, countryFilter, categoryFilter, roleFilter, statusFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, cityFilter, categoryFilter, roleFilter, statusFilter]);
+  }, [search, cityFilter, countryFilter, categoryFilter, roleFilter, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -404,7 +414,11 @@ export default function AdminUsersPage() {
               className="pl-9"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            <Select value={countryFilter} onValueChange={setCountryFilter}>
+              <SelectTrigger><SelectValue placeholder="Pays" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Tous les pays</SelectItem>{representedCountries.map((country) => <SelectItem key={country.code} value={country.code}>{country.name}</SelectItem>)}</SelectContent>
+            </Select>
             <Select value={cityFilter} onValueChange={setCityFilter}>
               <SelectTrigger>
                 <SelectValue placeholder="Ville" />
@@ -453,6 +467,11 @@ export default function AdminUsersPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Pays représentés">
+            <span className="mr-1 text-xs text-muted-foreground">Pays représentés ({representedCountries.length}) :</span>
+            {representedCountries.map((country) => <Badge key={country.code} variant="secondary">{country.name}</Badge>)}
+            {representedCountries.length === 0 && <span className="text-xs text-muted-foreground">Aucun pays renseigné</span>}
+          </div>
         </CardContent>
       </Card>
 
@@ -471,6 +490,7 @@ export default function AdminUsersPage() {
                     onClick={() => {
                       setSearch('');
                       setCityFilter('all');
+                      setCountryFilter('all');
                       setCategoryFilter('all');
                       setRoleFilter('all');
                       setStatusFilter('all');
@@ -491,6 +511,7 @@ export default function AdminUsersPage() {
                     <th className="whitespace-nowrap px-4 py-2 font-medium">E-mail</th>
                     <th className="whitespace-nowrap px-4 py-2 font-medium">Téléphone</th>
                     <th className="whitespace-nowrap px-4 py-2 font-medium">Ville</th>
+                    <th className="whitespace-nowrap px-4 py-2 font-medium">Pays</th>
                     <th className="whitespace-nowrap px-4 py-2 font-medium">Type de compte</th>
                     <th className="whitespace-nowrap px-4 py-2 font-medium">Rôle</th>
                     <th className="whitespace-nowrap px-4 py-2 font-medium">Statut</th>
@@ -503,6 +524,7 @@ export default function AdminUsersPage() {
                     const business = businessByOwner.get(profile.id);
                     const accountType = profile.account_type ?? business?.account_type ?? null;
                     const city = profile.city ?? business?.city ?? null;
+                    const countryCode = profile.country_code ?? business?.country_code ?? null;
                     return (
                       <tr key={profile.id} className="border-b border-border last:border-0">
                         <td className="whitespace-nowrap px-4 py-3">
@@ -524,6 +546,7 @@ export default function AdminUsersPage() {
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{profile.email ?? '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{profile.phone ?? '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{city ?? '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{countryCode ? getCountry(countryCode).name : '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {accountType ? CATEGORY_LABEL[accountType] : '—'}
                         </td>

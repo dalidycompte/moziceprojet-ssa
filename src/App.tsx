@@ -1,24 +1,25 @@
-import React from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Navigate, Route, BrowserRouter, HashRouter, Routes } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
-import { NativePermissions } from '@/components/native/NativePermissions';
-import { NativeBackButton } from '@/components/native/NativeBackButton';
 import { RoleGuard } from '@/components/common/RoleGuard';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
 import { AdminShell } from '@/components/layouts/AdminShell';
 import { ProShell } from '@/components/layouts/ProShell';
 import { PublicLayout } from '@/components/layouts/PublicLayout';
+import { NativeBackButton } from '@/components/native/NativeBackButton';
+import { NativePermissions } from '@/components/native/NativePermissions';
 import { Toaster } from '@/components/ui/sonner';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { CountryProvider } from '@/contexts/CountryContext';
 import AdminBusinessesPage from '@/pages/admin/AdminBusinessesPage';
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage';
 import AdminListingsPage from '@/pages/admin/AdminListingsPage';
 import AdminNotificationsPage from '@/pages/admin/AdminNotificationsPage';
 import AdminPaymentsPage from '@/pages/admin/AdminPaymentsPage';
-import AdminReviewsPage from '@/pages/admin/AdminReviewsPage';
 import AdminReportsPage from '@/pages/admin/AdminReportsPage';
+import AdminReviewsPage from '@/pages/admin/AdminReviewsPage';
 import AdminSecurityPage from '@/pages/admin/AdminSecurityPage';
 import AdminSettingsPage from '@/pages/admin/AdminSettingsPage';
 import AdminStatsPage from '@/pages/admin/AdminStatsPage';
@@ -27,7 +28,6 @@ import AdminUsersPage from '@/pages/admin/AdminUsersPage';
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
-import { useAuth } from '@/contexts/AuthContext';
 import CarRentalListingsPage from '@/pages/pro/CarRentalListingsPage';
 import CarRentalOverviewPage from '@/pages/pro/CarRentalOverviewPage';
 import CarRentalTrackingPage from '@/pages/pro/CarRentalTrackingPage';
@@ -71,6 +71,7 @@ const App: React.FC = () => {
       <NativePermissions />
       <NativeBackButton />
       <AuthProvider>
+        <CountryProvider>
         <RouteGuard>
           <ScrollToTop />
           <IntersectObserver />
@@ -146,6 +147,7 @@ const App: React.FC = () => {
           </Routes>
           <Toaster />
         </RouteGuard>
+        </CountryProvider>
       </AuthProvider>
     </Router>
   );

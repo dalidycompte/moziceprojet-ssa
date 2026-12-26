@@ -105,15 +105,18 @@ export async function updatePlatformSetting(key: string, value: Json): Promise<v
   if (error) throw error;
 }
 
-export async function fetchCities() {
-  const { data, error } = await supabase.from('cities').select('id, name, country').eq('is_active', true).order('name').limit(200);
+export async function fetchCities(countryCode?: string) {
+  let query = supabase.from('cities').select('id, name, country, country_code').eq('is_active', true).order('name').limit(500);
+  if (countryCode) query = query.eq('country_code', countryCode);
+  const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
 }
 
-export async function fetchDistricts(cityName?: string) {
-  let query = supabase.from('districts').select('id, name, city_id, cities!districts_city_id_fkey(name)').order('name').limit(300);
+export async function fetchDistricts(cityName?: string, countryCode?: string) {
+  let query = supabase.from('districts').select('id, name, city_id, cities!districts_city_id_fkey(name, country_code)').order('name').limit(500);
   if (cityName) query = query.eq('cities.name', cityName);
+  if (countryCode) query = query.eq('cities.country_code', countryCode);
   const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
@@ -128,6 +131,7 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
   const offset = filters.offset ?? 0;
   let query = supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published');
 
+  if (filters.countryCode) query = query.eq('country_code', filters.countryCode);
   if (filters.category) query = query.eq('category', filters.category);
   if (filters.city) query = query.eq('city', filters.city);
   if (filters.district) query = query.eq('district', filters.district);
@@ -166,12 +170,17 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
   return (data ?? []).map((row) => toCard(row as unknown as RawCard));
 }
 
-export async function fetchHomeSections() {
+export async function fetchHomeSections(countryCode?: string) {
+  const base = () => {
+    let query = supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published');
+    if (countryCode) query = query.eq('country_code', countryCode);
+    return query;
+  };
   const [sponsored, recent, topRated, verified] = await Promise.all([
-    supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published').eq('is_sponsored', true).order('rating_avg', { ascending: false }).limit(4),
-    supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published').order('created_at', { ascending: false }).limit(8),
-    supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published').order('rating_avg', { ascending: false }).limit(8),
-    supabase.from('listings').select(CARD_COLUMNS).eq('status', 'published').eq('is_verified', true).order('views_count', { ascending: false }).limit(8),
+    base().eq('is_sponsored', true).order('rating_avg', { ascending: false }).limit(4),
+    base().order('created_at', { ascending: false }).limit(8),
+    base().order('rating_avg', { ascending: false }).limit(8),
+    base().eq('is_verified', true).order('views_count', { ascending: false }).limit(8),
   ]);
   const errors = [sponsored.error, recent.error, topRated.error, verified.error].filter(Boolean);
   if (errors.length) throw errors[0];
@@ -183,12 +192,14 @@ export async function fetchHomeSections() {
   };
 }
 
-export async function fetchCategoryCounts(): Promise<Record<AccountType, number>> {
+export async function fetchCategoryCounts(countryCode?: string): Promise<Record<AccountType, number>> {
   const counts: Record<AccountType, number> = { hotel: 0, apartment: 0, restaurant: 0, car_rental: 0 };
   const results = await Promise.all(
-    (Object.keys(counts) as AccountType[]).map((category) =>
-      supabase.from('listings').select('id', { count: 'exact', head: true }).eq('status', 'published').eq('category', category),
-    ),
+    (Object.keys(counts) as AccountType[]).map((category) => {
+      let query = supabase.from('listings').select('id', { count: 'exact', head: true }).eq('status', 'published').eq('category', category);
+      if (countryCode) query = query.eq('country_code', countryCode);
+      return query;
+    }),
   );
   (Object.keys(counts) as AccountType[]).forEach((category, index) => {
     counts[category] = results[index].count ?? 0;
@@ -350,6 +361,7 @@ export async function createBusiness(input: {
   name: string;
   accountType: AccountType;
   city?: string;
+  countryCode?: string;
   phone?: string;
 }): Promise<Business> {
   const { data, error } = await supabase
@@ -359,6 +371,7 @@ export async function createBusiness(input: {
       name: input.name,
       account_type: input.accountType,
       city: input.city ?? null,
+      country_code: input.countryCode ?? 'CG',
       phone: input.phone ?? null,
     })
     .select('*')
@@ -1604,6 +1617,33 @@ export async function fetchSiteOverview(): Promise<SiteOverview> {
         rating_avg: Number(row.rating_avg ?? 0),
       })),
   };
+}
+
+export interface VisitorCountryStats {
+  countryCode: string;
+  visits: number;
+  registered: number;
+  anonymous: number;
+}
+
+export async function fetchVisitorCountryStats(days = 30): Promise<VisitorCountryStats[]> {
+  const since = new Date();
+  since.setUTCDate(since.getUTCDate() - Math.max(1, days - 1));
+  const { data, error } = await supabase
+    .from('visitor_country_events')
+    .select('country_code, user_id, event_date')
+    .gte('event_date', since.toISOString().slice(0, 10))
+    .limit(10000);
+  if (error) throw error;
+  const totals = new Map<string, VisitorCountryStats>();
+  for (const row of data ?? []) {
+    const item = totals.get(row.country_code) ?? { countryCode: row.country_code, visits: 0, registered: 0, anonymous: 0 };
+    item.visits += 1;
+    if (row.user_id) item.registered += 1;
+    else item.anonymous += 1;
+    totals.set(row.country_code, item);
+  }
+  return [...totals.values()].sort((a, b) => b.visits - a.visits);
 }
 
 export type PlatformMode = 'free' | 'paid';

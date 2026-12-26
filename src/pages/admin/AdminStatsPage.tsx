@@ -5,20 +5,29 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CATEGORY_LABEL } from '@/lib/constants';
+import { getCountry } from '@/lib/countries';
 import { formatCompact, formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { fetchSiteOverview, type SiteOverview } from '@/services/api';
+import { fetchSiteOverview, fetchVisitorCountryStats, type SiteOverview, type VisitorCountryStats } from '@/services/api';
 
 export default function AdminStatsPage() {
   const [overview, setOverview] = useState<SiteOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [geoStats, setGeoStats] = useState<VisitorCountryStats[]>([]);
+  const [geoError, setGeoError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       setOverview(await fetchSiteOverview());
+      try {
+        setGeoStats(await fetchVisitorCountryStats(30));
+        setGeoError(null);
+      } catch (geoLoadError) {
+        setGeoError((geoLoadError as Error).message || 'Statistiques géographiques indisponibles.');
+      }
     } catch (loadError) {
       setError((loadError as Error).message || 'Le chargement des statistiques a échoué.');
     } finally {
@@ -72,6 +81,23 @@ export default function AdminStatsPage() {
             <StatCard label="Favoris" value={overview.favorites} icon={Heart} />
             <StatCard label="Revenus" value={formatCurrency(overview.revenue)} hint={`${formatCurrency(overview.monthlyRevenue)} ce mois`} icon={TrendingUp} tone="primary" />
           </div>
+
+          <Card className="min-w-0 border-border shadow-card">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Fréquentation par pays · 30 derniers jours</CardTitle>
+              <p className="text-xs text-muted-foreground">Visiteurs uniques par jour, ventilés entre comptes connectés et visiteurs anonymes.</p>
+            </CardHeader>
+            <CardContent className="p-0">
+              {geoError ? <p className="p-4 text-sm text-destructive">{geoError}</p> : geoStats.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Aucune fréquentation géographique enregistrée sur cette période.</p> : (
+                <div className="w-full max-w-full overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead><tr className="border-y border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground"><th className="px-4 py-2.5 font-semibold">Pays</th><th className="px-4 py-2.5 font-semibold">Visites</th><th className="px-4 py-2.5 font-semibold">Inscrits</th><th className="px-4 py-2.5 font-semibold">Anonymes</th></tr></thead>
+                    <tbody>{geoStats.map((row) => <tr key={row.countryCode} className="border-b border-border last:border-0"><td className="px-4 py-2.5 font-medium">{getCountry(row.countryCode).name}</td><td className="px-4 py-2.5 tabular">{row.visits}</td><td className="px-4 py-2.5 tabular">{row.registered}</td><td className="px-4 py-2.5 tabular">{row.anonymous}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card className="border-border shadow-card">

@@ -11,7 +11,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { ACCOUNT_TYPES, CATEGORY_LABEL, PAGE_SIZE, SORT_OPTIONS } from '@/lib/constants';
+import { COUNTRIES } from '@/lib/countries';
 import { useFavorites } from '@/lib/favorites';
 import { fetchCities, fetchDistricts, searchListings } from '@/services/api';
 import type { AccountType, ListingCardData, SearchFilters } from '@/types/types';
@@ -220,9 +222,11 @@ function FilterFields({ idPrefix, values, cities, districts, onChange, className
 
 export default function SearchPage({ category }: SearchPageProps) {
   const { ids: favoriteIds, toggle: toggleFavoriteListing } = useFavorites();
+  const { countryCode: detectedCountryCode, country, setCountryCode } = useCountryLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const countryCode = searchParams.get('country') ?? detectedCountryCode;
   const city = searchParams.get('city') ?? '';
   const district = searchParams.get('district') ?? '';
   const query = searchParams.get('q') ?? '';
@@ -282,6 +286,7 @@ export default function SearchPage({ category }: SearchPageProps) {
   const filters = useMemo<SearchFilters>(
     () => ({
       category,
+      countryCode,
       city: city || undefined,
       district: district || undefined,
       query: query || undefined,
@@ -291,7 +296,7 @@ export default function SearchPage({ category }: SearchPageProps) {
       verifiedOnly: verified || undefined,
       sort: sort as SearchFilters['sort'],
     }),
-    [category, city, district, query, min, max, rating, verified, sort],
+    [category, countryCode, city, district, query, min, max, rating, verified, sort],
   );
 
   const loadFirstPage = useCallback(async () => {
@@ -316,7 +321,7 @@ export default function SearchPage({ category }: SearchPageProps) {
 
   useEffect(() => {
     let active = true;
-    fetchCities()
+    fetchCities(countryCode)
       .then((rows) => {
         if (active) setCities(rows.map((row) => ({ id: row.id, name: row.name })));
       })
@@ -326,7 +331,7 @@ export default function SearchPage({ category }: SearchPageProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [countryCode]);
 
   useEffect(() => {
     if (!city) {
@@ -334,7 +339,7 @@ export default function SearchPage({ category }: SearchPageProps) {
       return;
     }
     let active = true;
-    fetchDistricts(city)
+    fetchDistricts(city, countryCode)
       .then((rows) => {
         if (active) setDistricts(rows.map((row) => ({ id: row.id, name: row.name })));
       })
@@ -344,7 +349,7 @@ export default function SearchPage({ category }: SearchPageProps) {
     return () => {
       active = false;
     };
-  }, [city]);
+  }, [city, countryCode]);
 
   const handleToggleFavorite = (listing: ListingCardData) => {
     const added = toggleFavoriteListing(listing.id);
@@ -375,8 +380,15 @@ export default function SearchPage({ category }: SearchPageProps) {
         <p className="text-xs font-semibold uppercase tracking-wide text-primary">{CATEGORY_LABEL[category]}</p>
         <h1 className="mt-1 text-xl font-bold text-balance md:text-3xl">{categoryMeta.plural}</h1>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          Comparez les offres, consultez les avis et contactez directement les professionnels.
+          Comparez les offres de {country.name}, consultez les avis et contactez directement les professionnels.
         </p>
+        <div className="mt-3 max-w-xs">
+          <Label htmlFor="search-country" className="mb-1.5 block text-xs font-medium text-muted-foreground">Pays à rechercher</Label>
+          <Select value={countryCode} onValueChange={(value) => { setCountryCode(value); setParam('country', value); setParam('city', ''); setParam('district', ''); }}>
+            <SelectTrigger id="search-country" className="min-h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="mt-4 border-y border-border bg-card md:sticky md:top-16 md:z-30 md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/80">
