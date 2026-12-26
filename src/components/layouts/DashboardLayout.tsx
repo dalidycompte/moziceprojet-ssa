@@ -53,8 +53,8 @@ function SidebarContent({
   const { profile, signOut } = useAuth();
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex items-center gap-2.5 px-4 py-5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white p-1">
+      <div className="flex items-center gap-2 px-3 py-4">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white p-1">
           <BrandMark className="h-full w-full" />
         </span>
         <div className="min-w-0">
@@ -63,7 +63,7 @@ function SidebarContent({
         </div>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-3">
         {navItems.map((item) => (
           <NavLink
             key={item.path}
@@ -72,14 +72,14 @@ function SidebarContent({
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors',
+                'flex min-h-9 items-center gap-2 rounded-md px-2.5 text-xs font-medium transition-colors',
                 isActive
                   ? 'bg-sidebar-primary text-sidebar-primary-foreground'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
               )
             }
           >
-            <item.icon className="h-4 w-4 shrink-0" />
+            <item.icon className="h-3.5 w-3.5 shrink-0" />
             <span className="flex-1 truncate">{item.label}</span>
             {item.badge ? (
               <Badge className="h-5 min-w-5 justify-center rounded-full bg-sidebar-primary px-1.5 text-[10px] text-sidebar-primary-foreground">
@@ -90,9 +90,9 @@ function SidebarContent({
         ))}
       </nav>
 
-      <div className="border-t border-sidebar-border p-3">
+      <div className="border-t border-sidebar-border p-2.5">
         <div className="mb-2 flex items-center gap-2.5 px-1">
-          <Avatar className="h-8 w-8">
+          <Avatar className="h-7 w-7">
             <AvatarFallback className="bg-sidebar-accent text-[11px] font-semibold text-sidebar-accent-foreground">
               {initials(profile?.first_name, profile?.last_name)}
             </AvatarFallback>
@@ -107,7 +107,7 @@ function SidebarContent({
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
           <LogOut className="h-4 w-4" /> Déconnexion
         </button>

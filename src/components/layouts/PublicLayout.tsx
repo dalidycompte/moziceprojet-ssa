@@ -101,12 +101,12 @@ export function PublicLayout() {
         Aller au contenu principal
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 md:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-3 md:px-5">
           <Link to="/" className="flex shrink-0 items-center" aria-label="Mozice — accueil">
-            <BrandLogo className="h-8 md:h-9" />
+            <BrandLogo className="h-7 md:h-8" />
           </Link>
 
-          <nav className="ml-4 hidden flex-1 items-center gap-1 md:flex">
+          <nav className="ml-2 hidden flex-1 items-center gap-0.5 md:flex">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.path}
@@ -114,7 +114,7 @@ export function PublicLayout() {
                 end={item.path === '/'}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                    'rounded-md px-2 py-1.5 text-xs font-medium transition-colors lg:px-2.5',
                     isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )
                 }
@@ -126,7 +126,7 @@ export function PublicLayout() {
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="gap-1 px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+                  className="gap-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
                 >
                   Découvrir
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -145,7 +145,7 @@ export function PublicLayout() {
             </DropdownMenu>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1">
             <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème" aria-pressed={dark} className="hidden md:inline-flex">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
@@ -153,8 +153,8 @@ export function PublicLayout() {
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="gap-2 px-2">
-                    <Avatar className="h-8 w-8">
+                  <Button variant="ghost" className="gap-1.5 px-1.5">
+                    <Avatar className="h-7 w-7">
                       <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                         {initials(profile?.first_name, profile?.last_name)}
                       </AvatarFallback>
@@ -194,10 +194,10 @@ export function PublicLayout() {
               </DropdownMenu>
             ) : (
               <>
-                <Button variant="ghost" asChild className="hidden md:inline-flex">
+                <Button variant="ghost" asChild className="hidden px-2 text-xs md:inline-flex">
                   <Link to="/login">Connexion</Link>
                 </Button>
-                <Button asChild className="hidden md:inline-flex">
+                <Button asChild className="hidden whitespace-nowrap px-2.5 text-xs md:inline-flex">
                   <Link to="/register">Inscription professionnelle</Link>
                 </Button>
               </>
@@ -211,7 +211,7 @@ export function PublicLayout() {
               </SheetTrigger>
               <SheetContent side="right" className="w-72 bg-card p-0">
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
-                <div className="flex flex-col gap-1 p-4 pt-12">
+                <div className="flex flex-col gap-0.5 p-3 pt-10">
                   {NAV_ITEMS.map((item) => (
                     <NavLink
                       key={item.path}
@@ -220,12 +220,12 @@ export function PublicLayout() {
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium',
+                          'flex min-h-10 items-center gap-2 rounded-md px-2.5 text-xs font-medium',
                           isActive ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted',
                         )
                       }
                     >
-                      <item.icon className="h-4 w-4" />
+                      <item.icon className="h-3.5 w-3.5" />
                       {item.label}
                     </NavLink>
                   ))}
@@ -236,16 +236,16 @@ export function PublicLayout() {
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium',
+                          'flex min-h-10 items-center gap-2 rounded-md px-2.5 text-xs font-medium',
                           isActive ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted',
                         )
                       }
                     >
-                      <item.icon className="h-4 w-4" />
+                      <item.icon className="h-3.5 w-3.5" />
                       {item.label}
                     </NavLink>
                   ))}
-                  <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+                  <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2">
                     {user ? (
                       <>
                         {isPro && (
