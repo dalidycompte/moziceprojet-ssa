@@ -2,6 +2,8 @@ import { Building2, Car, Heart, MapPin, ShieldCheck, Users } from 'lucide-react'
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
+const GUIDE_ASSET = (name: string) => `${import.meta.env.BASE_URL}images/mozice-guide/${name}`;
+
 const VALUES = [
   {
     icon: Users,
@@ -37,7 +39,7 @@ export default function AboutPage() {
             </div>
           </div>
           <div className="min-h-64 bg-muted md:min-h-full">
-            <img src="/images/mozice-guide/hospitality.jpg" alt="Établissement accueillant présenté sur Mozice" className="h-full w-full object-cover" />
+            <img src={GUIDE_ASSET('hospitality.jpg')} alt="Établissement accueillant présenté sur Mozice" className="h-full w-full object-cover" />
           </div>
         </div>
       </section>
@@ -56,15 +58,15 @@ export default function AboutPage() {
 
       <section className="mt-8 grid gap-4 md:grid-cols-3">
         <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-          <img src="/images/mozice-guide/apartment.jpg" alt="Appartement proposé à la location" className="h-44 w-full object-cover" />
+          <img src={GUIDE_ASSET('apartment.jpg')} alt="Appartement proposé à la location" className="h-44 w-full object-cover" />
           <div className="p-4"><div className="flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4 text-primary" /> Hébergements</div><p className="mt-2 text-sm text-muted-foreground">Trouvez un hôtel ou un appartement selon votre destination et vos besoins.</p></div>
         </article>
         <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-          <img src="/images/mozice-guide/hospitality.jpg" alt="Restaurant et services locaux" className="h-44 w-full object-cover" />
+          <img src={GUIDE_ASSET('hospitality.jpg')} alt="Restaurant et services locaux" className="h-44 w-full object-cover" />
           <div className="p-4"><div className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 text-primary" /> Sorties et proximité</div><p className="mt-2 text-sm text-muted-foreground">Explorez les restaurants et les établissements accessibles autour de vous.</p></div>
         </article>
         <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-          <img src="/images/mozice-guide/cars.webp" alt="Véhicules disponibles à la location" className="h-44 w-full object-cover" />
+          <img src={GUIDE_ASSET('cars.webp')} alt="Véhicules disponibles à la location" className="h-44 w-full object-cover" />
           <div className="p-4"><div className="flex items-center gap-2 font-semibold"><Car className="h-4 w-4 text-primary" /> Mobilité</div><p className="mt-2 text-sm text-muted-foreground">Comparez les véhicules de location, leurs caractéristiques et leurs conditions.</p></div>
         </article>
       </section>
