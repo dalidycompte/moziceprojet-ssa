@@ -92,7 +92,8 @@ export default function ProProfilePage() {
     setDraftChecked(true);
     const stored = readDraft<FormState>(draftKey);
     if (!stored?.value) return;
-    setForm((current) => ({ ...current, ...stored.value }));
+    const lockedAccountType = business?.account_type ?? profile?.account_type;
+    setForm((current) => ({ ...current, ...stored.value, ...(lockedAccountType ? { accountType: lockedAccountType } : {}) }));
     toast.success('Brouillon restauré : vos informations non enregistrées ont été récupérées.');
   }, [loading, draftChecked, draftKey]);
 
@@ -109,7 +110,8 @@ export default function ProProfilePage() {
       // un retour sur l'app après bascule effaçait tout ce qui avait été saisi.
       const stored = readDraft<FormState>(draftKey);
       if (stored?.value) {
-        setForm((current) => ({ ...current, ...stored.value }));
+        const lockedAccountType = biz?.account_type ?? profile?.account_type;
+        setForm((current) => ({ ...current, ...stored.value, ...(lockedAccountType ? { accountType: lockedAccountType } : {}) }));
         setDraftChecked(true);
       } else if (biz) {
         setForm(toForm(biz));
