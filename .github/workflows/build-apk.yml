@@ -1,0 +1,228 @@
+name: Générer l'APK Android (automatique)
+
+# À chaque modification poussée sur `main` (site, Android, workflows),
+# ce workflow compile un nouvel APK release, le publie en Release GitHub
+# et met à jour automatiquement le bouton « Télécharger l'application »
+# du site via Supabase (platform_settings.app_download_url).
+#
+# Sécurité :
+# - Aucun secret Supabase n'est requis : l'upload vers le Storage public
+#   `app-releases` utilise la clé publishable (publique, protégée par RLS
+#   en lecture) avec une politique dédiée « CI build » limitée au seul
+#   objet `mozice/latest.apk`.
+# - La clé de signature de distribution interne est restaurée depuis le
+#   secret optionnel `ANDROID_KEYSTORE_BASE64` s'il est défini ; sinon
+#   une clé de débogage standard est générée pour le build.
+#   Pour des mises à jour sans désinstallation, renseignez ce secret
+#   (Settings > Secrets and variables > Actions) avec le même keystore
+#   que celui utilisé pour l'APK déjà distribué.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VITE_SUPABASE_URL: https://quvckpanhylwkrjilkoi.supabase.co
+  # Clé publishable publique (même valeur que le workflow GitHub Pages).
+  VITE_SUPABASE_ANON_KEY: sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz
+  VITE_TARGET: android
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 35 and build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app for Android
+        run: pnpm run build
+
+      - name: Vérifier le chemin du bundle Android
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          text = Path('dist/index.html').read_text()
+          assert 'src="/assets/' in text, 'Bundle Android incorrect : chemin /mozice/ détecté'
+          assert '/mozice/assets/' not in text, 'Bundle Android incorrect : chemin /mozice/ détecté'
+          print('OK : bundle Android en /assets/')
+          PY
+
+      - name: Sync Capacitor Android
+        run: pnpm exec cap sync android
+
+      - name: Calculer la version (incrément automatique)
+        id: version
+        run: |
+          CURRENT=$(grep -oP 'versionName\s*"\K[^"]+' android/app/build.gradle || echo "1.7.1")
+          CODE=$(grep -oP 'versionCode\s+\K[0-9]+' android/app/build.gradle || echo "9")
+          MAJOR=$(echo "$CURRENT" | cut -d. -f1)
+          MINOR=$(echo "$CURRENT" | cut -d. -f2)
+          PATCH=$(echo "$CURRENT" | cut -d. -f3)
+          NEW_PATCH=$((PATCH + 1))
+          NEW_CODE=$((CODE + 1))
+          NEW_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}"
+          echo "version_name=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$NEW_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=android-${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Version : $CURRENT (code $CODE) -> $NEW_VERSION (code $NEW_CODE)"
+
+      - name: Appliquer la nouvelle version
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ steps.version.outputs.version_code }}/; s/versionName \"[^\"]+\"/versionName \"${{ steps.version.outputs.version_name }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: Build APK release (Gradle)
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Aligner et signer l'APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p dist-apk "$HOME/.android"
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk dist-apk/Mozice-aligned.apk
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/.android/distribution.keystore"
+            KS="$HOME/.android/distribution.keystore"
+            PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+            ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+            if [ -z "$PASS" ]; then PASS="android"; fi
+            if [ -z "$ALIAS" ]; then ALIAS="androiddebugkey"; fi
+            echo "Signature avec le keystore de distribution (secret GitHub)."
+          else
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+            fi
+            KS="$HOME/.android/debug.keystore"
+            PASS="android"
+            ALIAS="androiddebugkey"
+            echo "Signature avec la clé de débogage standard (secret ANDROID_KEYSTORE_BASE64 non défini)."
+          fi
+          "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --ks-key-alias "$ALIAS" --out "dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk" dist-apk/Mozice-aligned.apk
+          rm -f dist-apk/Mozice-aligned.apk
+          "$BT/apksigner" verify dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk && echo "Signature APK vérifiée."
+
+      - name: Publier la Release GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk"
+          TAG="${{ steps.version.outputs.tag }}"
+          cat > /tmp/release-notes.md << EOF
+          ## Mozice Android ${{ steps.version.outputs.version_name }} (généré automatiquement)
+
+          APK compilé automatiquement à chaque modification du site (GitHub Actions).
+          Commit : ${{ github.sha }}
+
+          - Application : \`com.kianaprojet.mozice\`
+          - Version : ${{ steps.version.outputs.version_name }} (versionCode ${{ steps.version.outputs.version_code }})
+          - Compatibilité : Android 10 (API 29) jusqu'à la dernière version — minSdkVersion 23, targetSdkVersion 35
+          - Backend : Supabase \`mozice\`
+          EOF
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "${{ github.repository }}" --clobber
+            gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" "$APK" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Mozice Android ${{ steps.version.outputs.version_name }}" --notes-file /tmp/release-notes.md
+          fi
+          echo "Release publiée : https://github.com/${{ github.repository }}/releases/tag/${TAG}"
+
+      - name: Mettre à jour le bouton de téléchargement du site (Supabase)
+        env:
+          SUPABASE_URL: https://quvckpanhylwkrjilkoi.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python3 - << 'PY'
+          import json, os, urllib.request
+
+          base = os.environ["SUPABASE_URL"].rstrip("/")
+          key = os.environ["SUPABASE_ANON_KEY"]
+          version = os.environ["VERSION_NAME"]
+          tag = os.environ["TAG"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          download_url = f"https://github.com/{repo}/releases/download/{tag}/Mozice-{version}.apk"
+
+          def request(method, path, payload=None, extra_headers=None):
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(base + path, data=data, method=method)
+              req.add_header("apikey", key)
+              req.add_header("Authorization", f"Bearer {key}")
+              req.add_header("Content-Type", "application/json")
+              for k, v in (extra_headers or {}).items():
+                  req.add_header(k, v)
+              with urllib.request.urlopen(req) as resp:
+                  body = resp.read().decode()
+                  return json.loads(body) if body else None
+
+          # 1) platform_settings : lien affiché par le bouton du site.
+          for setting_key, setting_value in [
+              ("app_download_url", download_url),
+              ("app_download_version", version),
+          ]:
+              request(
+                  "POST",
+                  "/rest/v1/platform_settings?on_conflict=key",
+                  {"key": setting_key, "value": setting_value},
+                  {"Prefer": "resolution=merge-duplicates,return=minimal"},
+              )
+              print(f"OK platform_settings.{setting_key} = {setting_value}")
+          PY
+
+      - name: Commit de l'incrément de version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/build.gradle
+          if git diff --cached --quiet; then
+            echo "Aucun changement de version à committer."
+          else
+            git commit -m "chore: publier la version Android ${{ steps.version.outputs.version_name }} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Résumé
+        run: |
+          echo "### APK généré automatiquement" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version : ${{ steps.version.outputs.version_name }} (code ${{ steps.version.outputs.version_code }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Release : https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Le bouton « Télécharger l'application » du site pointe vers cette version." >> "$GITHUB_STEP_SUMMARY"
