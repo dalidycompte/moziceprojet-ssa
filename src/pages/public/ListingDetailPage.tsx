@@ -204,6 +204,7 @@ function StayBlock({ listing }: { listing: ListingDetail }) {
         <InfoTile icon={BedDouble} label="Chambres" value={listing.bedrooms ? String(listing.bedrooms) : '—'} />
         {listing.apartment_variant === 'simple' ? (
           <>
+            <InfoTile icon={Bath} label="Douches" value={listing.bathrooms === null ? '—' : String(listing.bathrooms)} />
             <InfoTile icon={Users} label="Salons" value={listing.living_rooms === null ? '—' : String(listing.living_rooms)} />
             <InfoTile icon={FileText} label="Caution" value={listing.deposit_months ? `${listing.deposit_months} mois` : '—'} />
             <InfoTile icon={FileText} label="Frais d’agence" value={listing.agency_fee === null ? '—' : formatCurrency(listing.agency_fee, listing.currency)} />
@@ -276,12 +277,13 @@ function PriceGrid({ listing }: { listing: ListingDetail }) {
     listing.category === 'car_rental'
       ? PRICE_FIELDS.filter((field) => ['price_hour', 'price_day', 'price_week'].includes(field.key))
       : PRICE_FIELDS;
-  const rows = fields.filter((field) => listing[field.key] !== null && listing[field.key] !== undefined);
+  const visibleFields = listing.apartment_variant === 'simple' ? fields.filter((field) => field.key === 'price_month') : fields;
+  const rows = visibleFields.filter((field) => listing[field.key] !== null && listing[field.key] !== undefined);
   if (rows.length === 0) return null;
 
   return (
     <div>
-      <h3 className="text-sm font-semibold">{listing.category === 'car_rental' ? 'Tarifs de location' : 'Tarifs'}</h3>
+      <h3 className="text-sm font-semibold">{listing.apartment_variant === 'simple' ? 'Loyer mensuel' : listing.category === 'car_rental' ? 'Tarifs de location' : 'Tarifs'}</h3>
       <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3">
         {rows.map((field) => (
           <div key={field.key} className="rounded-md border border-border bg-card p-3">

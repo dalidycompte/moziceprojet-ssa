@@ -10,6 +10,7 @@ import { type CarRentalFormState, CarRentalListingForm } from '@/components/pro/
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -242,6 +243,9 @@ function toCarRentalForm(form: FormState): CarRentalFormState {
     conditions: form.conditions,
   };
 }
+
+const COUNT_OPTIONS = Array.from({ length: 11 }, (_, index) => String(index));
+const DEPOSIT_OPTIONS = Array.from({ length: 10 }, (_, index) => String(index + 1));
 
 function ChipGroup({
   options,
@@ -479,8 +483,15 @@ export default function ProListingFormPage() {
     if (!form.description.trim()) nextErrors.description = 'La description est obligatoire.';
     if (!form.city) nextErrors.city = 'La ville est obligatoire.';
     const hasPrice = priceFields.some((field) => String(form[field.key]).trim() !== '');
-    if (!isRestaurant && !hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
-    if (!form.latitude.trim() || !form.longitude.trim()) {
+    if (!isRestaurant && !isSimpleApartment && !hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
+    if (isSimpleApartment) {
+      if (!form.simplePropertyType) nextErrors.simplePropertyType = 'Choisissez le type de bien.';
+      if (!form.depositMonths) nextErrors.depositMonths = 'Choisissez le nombre de mois de caution.';
+      if (toNumber(form.priceMonth) === null || toNumber(form.priceMonth)! < 0) nextErrors.priceMonth = 'Indiquez un loyer mensuel valide.';
+      if (toInt(form.bedrooms) === null || toInt(form.bedrooms)! < 0) nextErrors.bedrooms = 'Choisissez le nombre de chambres.';
+      if (toInt(form.bathrooms) === null || toInt(form.bathrooms)! < 0) nextErrors.bathrooms = 'Choisissez le nombre de douches.';
+    }
+    if (!isSimpleApartment && (!form.latitude.trim() || !form.longitude.trim())) {
       nextErrors.location = 'Capturez la position de votre établissement avant de publier.';
     }
     if (isCarRental) {
@@ -537,15 +548,15 @@ export default function ProListingFormPage() {
         whatsapp: form.whatsapp.trim() || null,
         latitude: toNumber(form.latitude),
         longitude: toNumber(form.longitude),
-        price_hour: toNumber(form.priceHour),
-        price_day: toNumber(form.priceDay),
-        price_night: isCarRental ? null : toNumber(form.priceNight),
-        price_week: toNumber(form.priceWeek),
+        price_hour: isSimpleApartment ? null : toNumber(form.priceHour),
+        price_day: isSimpleApartment ? null : toNumber(form.priceDay),
+        price_night: isSimpleApartment || isCarRental ? null : toNumber(form.priceNight),
+        price_week: isSimpleApartment ? null : toNumber(form.priceWeek),
         price_month: isCarRental ? null : toNumber(form.priceMonth),
-        price_sejour: isCarRental ? null : toNumber(form.priceSejour),
+        price_sejour: isSimpleApartment || isCarRental ? null : toNumber(form.priceSejour),
         currency: form.currency,
         bedrooms: isLodging ? toInt(form.bedrooms) : null,
-        bathrooms: isLodging && !isSimpleApartment ? toInt(form.bathrooms) : null,
+        bathrooms: isLodging ? toInt(form.bathrooms) : null,
         living_rooms: isSimpleApartment ? toInt(form.livingRooms) : null,
         deposit_months: isSimpleApartment ? toInt(form.depositMonths) : null,
         agency_fee: isSimpleApartment ? toNumber(form.agencyFee) : null,
@@ -887,8 +898,10 @@ export default function ProListingFormPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="listing-city">Ville *</Label>
-                <Input id="listing-city" list="listing-cities" value={form.city} onChange={(event) => { update('city', event.target.value); update('district', ''); setErrors((current) => ({ ...current, city: undefined })); }} placeholder="Choisir ou saisir une ville" aria-invalid={Boolean(errors.city)} className={errors.city ? 'border-destructive' : undefined} />
-                <datalist id="listing-cities">{cities.map((city) => <option key={city.id} value={city.name} />)}</datalist>
+                <Select value={form.city} onValueChange={(value) => { update('city', value); update('district', ''); setErrors((current) => { const next = { ...current }; delete next.city; return next; }); }}>
+                  <SelectTrigger id="listing-city" aria-invalid={Boolean(errors.city)}><SelectValue placeholder="Choisir une ville" /></SelectTrigger>
+                  <SelectContent>{cities.map((city) => <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>)}</SelectContent>
+                </Select>
                 {errors.city && <p className="text-xs text-destructive">{errors.city}</p>}
               </div>
 
@@ -1000,7 +1013,7 @@ export default function ProListingFormPage() {
           </CardContent>
         </Card>
 
-        {!isCarRental && !isRestaurant && (
+        {!isCarRental && !isRestaurant && !isSimpleApartment && (
         <Card className="border-border shadow-card">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Tarifs</CardTitle>
@@ -1057,15 +1070,16 @@ export default function ProListingFormPage() {
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="min-w-0 space-y-2">
-                  <Label htmlFor="listing-bedrooms">Chambres</Label>
-                  <Input
-                    id="listing-bedrooms"
-                    type="number"
-                    min="0"
-                    value={form.bedrooms}
-                    onChange={(event) => update('bedrooms', event.target.value)}
-                    placeholder="2"
-                  />
+                  <Label htmlFor="listing-bedrooms">Chambres{isSimpleApartment ? ' *' : ''}</Label>
+                  {isSimpleApartment ? (
+                    <Select value={form.bedrooms} onValueChange={(value) => update('bedrooms', value)}>
+                      <SelectTrigger id="listing-bedrooms"><SelectValue placeholder="Choisir un nombre" /></SelectTrigger>
+                      <SelectContent>{COUNT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+                    </Select>
+                  ) : (
+                    <Input id="listing-bedrooms" type="number" min="0" value={form.bedrooms} onChange={(event) => update('bedrooms', event.target.value)} placeholder="2" />
+                  )}
+                  {errors.bedrooms && <p className="text-xs text-destructive">{errors.bedrooms}</p>}
                 </div>
                 {!isSimpleApartment && <div className="min-w-0 space-y-2">
                   <Label htmlFor="listing-bathrooms">Salles de bains</Label>
@@ -1080,9 +1094,11 @@ export default function ProListingFormPage() {
                 </div>}
                 {isSimpleApartment && (
                   <>
-                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-living-rooms">Salons</Label><Input id="listing-living-rooms" type="number" min="0" value={form.livingRooms} onChange={(event) => update('livingRooms', event.target.value)} placeholder="1" /></div>
-                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-deposit-months">Caution (mois)</Label><Input id="listing-deposit-months" type="number" min="1" max="10" value={form.depositMonths} onChange={(event) => update('depositMonths', event.target.value)} placeholder="1 à 10" /></div>
-                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-agency-fee">Frais d’agence</Label><Input id="listing-agency-fee" type="number" min="0" step="any" value={form.agencyFee} onChange={(event) => update('agencyFee', event.target.value)} placeholder="0" /></div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-living-rooms">Salons</Label><Select value={form.livingRooms} onValueChange={(value) => update('livingRooms', value)}><SelectTrigger id="listing-living-rooms"><SelectValue placeholder="Choisir un nombre" /></SelectTrigger><SelectContent>{COUNT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-bathrooms">Douches *</Label><Select value={form.bathrooms} onValueChange={(value) => update('bathrooms', value)}><SelectTrigger id="listing-bathrooms"><SelectValue placeholder="Choisir un nombre" /></SelectTrigger><SelectContent>{COUNT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>{errors.bathrooms && <p className="text-xs text-destructive">{errors.bathrooms}</p>}</div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-deposit-months">Caution mensuelle *</Label><Select value={form.depositMonths} onValueChange={(value) => update('depositMonths', value)}><SelectTrigger id="listing-deposit-months"><SelectValue placeholder="1 à 10 mois" /></SelectTrigger><SelectContent>{DEPOSIT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value} mois</SelectItem>)}</SelectContent></Select>{errors.depositMonths && <p className="text-xs text-destructive">{errors.depositMonths}</p>}</div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-price-month">Loyer mensuel *</Label><Input id="listing-price-month" type="number" min="0" step="any" inputMode="decimal" value={form.priceMonth} onChange={(event) => update('priceMonth', event.target.value)} placeholder="Montant" aria-invalid={Boolean(errors.priceMonth)} className={errors.priceMonth ? 'border-destructive' : undefined} />{errors.priceMonth && <p className="text-xs text-destructive">{errors.priceMonth}</p>}</div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-agency-fee">Frais d’agence <span className="text-muted-foreground">(facultatif)</span></Label><Input id="listing-agency-fee" type="number" min="0" step="any" value={form.agencyFee} onChange={(event) => update('agencyFee', event.target.value)} placeholder="Montant" /></div>
                   </>
                 )}
               </div>
@@ -1095,6 +1111,13 @@ export default function ProListingFormPage() {
                   onToggle={(option) => toggleIn('amenities', option)}
                 />
               </div>
+
+              {isSimpleApartment && (
+                <label className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
+                  <Checkbox checked={form.amenities.includes('Douche extérieure')} onCheckedChange={() => toggleIn('amenities', 'Douche extérieure')} />
+                  <span>Douche extérieure</span>
+                </label>
+              )}
 
               <div className="space-y-2">
                 <Label>Services</Label>
