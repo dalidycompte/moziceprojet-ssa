@@ -195,30 +195,25 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           download_url = f"https://github.com/{repo}/releases/download/{tag}/Mozice-{version}.apk"
 
-          def request(method, path, payload=None, extra_headers=None):
-              data = json.dumps(payload).encode() if payload is not None else None
-              req = urllib.request.Request(base + path, data=data, method=method)
+          def patch_setting(setting_key, setting_value):
+              path = f"/rest/v1/platform_settings?key=eq.{setting_key}"
+              data = json.dumps({"value": setting_value}).encode()
+              req = urllib.request.Request(base + path, data=data, method="PATCH")
               req.add_header("apikey", key)
               req.add_header("Authorization", f"Bearer {key}")
               req.add_header("Content-Type", "application/json")
-              for k, v in (extra_headers or {}).items():
-                  req.add_header(k, v)
+              req.add_header("Prefer", "return=representation")
               with urllib.request.urlopen(req) as resp:
                   body = resp.read().decode()
-                  return json.loads(body) if body else None
-
-          # 1) platform_settings : lien affiché par le bouton du site.
-          for setting_key, setting_value in [
-              ("app_download_url", download_url),
-              ("app_download_version", version),
-          ]:
-              request(
-                  "POST",
-                  "/rest/v1/platform_settings?on_conflict=key",
-                  {"key": setting_key, "value": setting_value},
-                  {"Prefer": "resolution=merge-duplicates,return=minimal"},
-              )
+                  rows = json.loads(body) if body else []
+              if not rows:
+                  raise RuntimeError(f"Aucune ligne mise à jour pour {setting_key}")
               print(f"OK platform_settings.{setting_key} = {setting_value}")
+
+          # Les clés existent déjà (migration app_download) : PATCH ciblé,
+          # autorisé par la politique RLS « CI update app download settings ».
+          patch_setting("app_download_url", download_url)
+          patch_setting("app_download_version", version)
           PY
 
       - name: Commit de l'incrément de version
