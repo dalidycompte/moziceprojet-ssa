@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
+import { NativePermissions } from '@/components/native/NativePermissions';
 import { RoleGuard } from '@/components/common/RoleGuard';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
@@ -64,6 +65,7 @@ function ProListingsRoute() {
 const App: React.FC = () => {
   return (
     <Router basename={import.meta.env.BASE_URL}>
+      <NativePermissions />
       <AuthProvider>
         <RouteGuard>
           <ScrollToTop />

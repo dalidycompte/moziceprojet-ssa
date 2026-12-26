@@ -17,6 +17,24 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-error" hidden style="padding:24px;font-family:system-ui,sans-serif;color:#172033;background:#fff;min-height:100vh">
+      <h1 style="font-size:20px;margin:0 0 12px">Mozice n’a pas pu démarrer</h1>
+      <p style="font-size:14px;line-height:1.5">Fermez puis rouvrez l’application. Si le problème persiste, envoyez ce message au support :</p>
+      <pre id="boot-error-message" style="white-space:pre-wrap;font-size:12px;color:#b42318"></pre>
+    </div>
+    <script>
+      (() => {
+        const show = (value) => {
+          const box = document.getElementById('boot-error');
+          const message = document.getElementById('boot-error-message');
+          if (!box || !message) return;
+          box.hidden = false;
+          message.textContent = String(value && (value.stack || value.message || value.reason || value) || 'Erreur JavaScript inconnue');
+        };
+        window.addEventListener('error', (event) => show(event.error || event.message));
+        window.addEventListener('unhandledrejection', (event) => show(event.reason));
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
