@@ -3,6 +3,7 @@ import {
   Car,
   ChevronDown,
   Clapperboard,
+  Download,
   Heart,
   Home,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/common/BrandLogo';
@@ -34,6 +36,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { useAuth } from '@/contexts/AuthContext';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { fetchPlatformSettings } from '@/services/api';
 
 const NAV_ITEMS = [
   { label: 'Accueil', path: '/', icon: Home },
@@ -64,10 +67,27 @@ export function PublicLayout() {
   const { dark, toggle } = useTheme();
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const isNative = Capacitor.isNativePlatform();
+  const [appDownloadUrl, setAppDownloadUrl] = useState('');
 
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (isNative) return;
+    let active = true;
+    fetchPlatformSettings()
+      .then((settings) => {
+        if (active && typeof settings.app_download_url === 'string') setAppDownloadUrl(settings.app_download_url);
+      })
+      .catch(() => {
+        if (active) setAppDownloadUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [isNative]);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
@@ -265,7 +285,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      {!isHome && <footer className="mt-16 hidden border-t border-border bg-card md:block">
+      {!isNative && !isHome && <footer className="mt-16 border-t border-border bg-card">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 md:grid-cols-4 md:px-6">
           <div className="md:col-span-2">
             <Link to="/" className="flex w-fit items-center" aria-label="Mozice — accueil">
@@ -296,8 +316,18 @@ export function PublicLayout() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Mozice. Tous droits réservés.
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-border px-4 py-4 text-center text-xs text-muted-foreground sm:flex-row sm:text-left md:px-6">
+          <span>© {new Date().getFullYear()} Mozice. Tous droits réservés.</span>
+          {appDownloadUrl && (
+            <a
+              href={appDownloadUrl}
+              download="Mozice.apk"
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <Download className="h-4 w-4" />
+              Télécharger l’application
+            </a>
+          )}
         </div>
       </footer>}
       <MobileBottomNav isPro={isPro} isAdmin={isAdmin} />

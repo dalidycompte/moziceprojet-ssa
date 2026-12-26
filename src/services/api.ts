@@ -1037,6 +1037,25 @@ export async function uploadVideo(file: File, userId: string): Promise<string> {
   return urlData.publicUrl;
 }
 
+/** Taille maximale de l’APK administrateur : 100 Mo. */
+export const APP_RELEASE_MAX_BYTES = 100 * 1024 * 1024;
+
+export async function uploadAppRelease(file: File): Promise<string> {
+  const isApk = file.type === 'application/vnd.android.package-archive' || file.name.toLowerCase().endsWith('.apk');
+  if (!isApk) throw new Error('Le fichier sélectionné doit être un APK Android.');
+  if (file.size > APP_RELEASE_MAX_BYTES) throw new Error('La taille de l’APK ne doit pas dépasser 100 Mo.');
+
+  const path = 'mozice/latest.apk';
+  const { error } = await supabase.storage.from('app-releases').upload(path, file, {
+    contentType: 'application/vnd.android.package-archive',
+    cacheControl: '3600',
+    upsert: true,
+  });
+  if (error) throw error;
+  const { data } = supabase.storage.from('app-releases').getPublicUrl(path);
+  return `${data.publicUrl}?v=${Date.now()}`;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Professional dashboard                                              */

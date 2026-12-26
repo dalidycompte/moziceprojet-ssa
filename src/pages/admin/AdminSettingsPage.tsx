@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarClock,
   CreditCard,
+  Download,
   History,
   Home,
   KeyRound,
@@ -10,6 +11,7 @@ import {
   Save,
   Scale,
   ShieldCheck,
+  Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -32,6 +34,7 @@ import {
   fetchTrialOverview,
   logAdminAction,
   refreshSubscriptionStatuses,
+  uploadAppRelease,
   updatePlatformSetting,
 } from '@/services/api';
 import type { Json } from '@/types/database.types';
@@ -94,6 +97,11 @@ interface LegalForm {
   privacy: string;
 }
 
+interface AppReleaseForm {
+  url: string;
+  version: string;
+}
+
 export default function AdminSettingsPage() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -118,6 +126,8 @@ export default function AdminSettingsPage() {
   const [trialOverview, setTrialOverview] = useState<TrialOverview | null>(null);
   const [refreshingTrials, setRefreshingTrials] = useState(false);
   const [legal, setLegal] = useState<LegalForm>({ terms: '', privacy: '' });
+  const [appRelease, setAppRelease] = useState<AppReleaseForm>({ url: '', version: '' });
+  const [appFile, setAppFile] = useState<File | null>(null);
   const [hasMapsKey, setHasMapsKey] = useState(false);
 
   const [logs, setLogs] = useState<AdminLog[]>([]);
@@ -154,6 +164,10 @@ export default function AdminSettingsPage() {
       setLegal({
         terms: asString(settings.terms),
         privacy: asString(settings.privacy),
+      });
+      setAppRelease({
+        url: asString(settings.app_download_url),
+        version: asString(settings.app_download_version),
       });
       setHasMapsKey(Boolean(asString(settings.maps_api_key)));
     } catch (err) {
@@ -340,6 +354,34 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const saveAppRelease = async () => {
+    if (!appFile && !appRelease.url.trim()) {
+      toast.error('Sélectionnez un fichier APK avant de publier le téléchargement.');
+      return;
+    }
+    if (!appRelease.version.trim()) {
+      toast.error('Indiquez la version de l’application.');
+      return;
+    }
+    setSavingTab('app');
+    try {
+      const url = appFile ? await uploadAppRelease(appFile) : appRelease.url.trim();
+      await Promise.all([
+        updatePlatformSetting('app_download_url', url),
+        updatePlatformSetting('app_download_version', appRelease.version.trim()),
+      ]);
+      setAppRelease({ url, version: appRelease.version.trim() });
+      setAppFile(null);
+      await logAction('settings.app_release_updated', { version: appRelease.version.trim() });
+      toast.success('APK publiée. Le bouton de téléchargement est maintenant visible sur le site web.');
+      await loadLogs();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSavingTab(null);
+    }
+  };
+
   const colorValue = useMemo(
     () => (/^#[0-9a-fA-F]{6}$/.test(identity.primary_color) ? identity.primary_color : '#0f766e'),
     [identity.primary_color],
@@ -407,6 +449,10 @@ export default function AdminSettingsPage() {
           <TabsTrigger value="legal" className="shrink-0">
             <Scale className="mr-1.5 h-3.5 w-3.5" />
             Légal
+          </TabsTrigger>
+          <TabsTrigger value="app" className="shrink-0">
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Application
           </TabsTrigger>
         </TabsList>
 
@@ -722,6 +768,61 @@ export default function AdminSettingsPage() {
                 <Button disabled={savingTab === 'legal'} onClick={() => void saveLegal()}>
                   <Save className="mr-2 h-4 w-4" />
                   {savingTab === 'legal' ? 'Enregistrement…' : 'Enregistrer'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="app" className="mt-3">
+          <Card className="min-w-0 border-border shadow-card">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Download className="h-4 w-4 text-primary" />
+                Télécharger l’application Android
+              </CardTitle>
+              <CardDescription className="text-pretty">
+                Téléversez l’APK depuis cette interface. Le bouton apparaîtra uniquement sur le site web, jamais dans
+                l’application Android.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="app-version">Version affichée</Label>
+                  <Input
+                    id="app-version"
+                    value={appRelease.version}
+                    onChange={(event) => setAppRelease((form) => ({ ...form, version: event.target.value }))}
+                    placeholder="1.0.0"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="app-file">Fichier APK</Label>
+                  <Input
+                    id="app-file"
+                    type="file"
+                    accept=".apk,application/vnd.android.package-archive"
+                    onChange={(event) => setAppFile(event.target.files?.[0] ?? null)}
+                  />
+                </div>
+              </div>
+              {appFile && <p className="text-xs text-muted-foreground">Fichier sélectionné : {appFile.name}</p>}
+              {appRelease.url && (
+                <a
+                  href={appRelease.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 text-sm text-primary underline underline-offset-4"
+                >
+                  <Download className="h-4 w-4" />
+                  Tester le téléchargement actuel
+                </a>
+              )}
+              <div className="flex justify-end">
+                <Button disabled={savingTab === 'app'} onClick={() => void saveAppRelease()}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  {savingTab === 'app' ? 'Publication…' : 'Publier l’APK'}
                 </Button>
               </div>
             </CardContent>
