@@ -222,46 +222,6 @@ export function PublicLayout() {
                       {item.label}
                     </NavLink>
                   ))}
-                  <div className="mt-3 border-t border-border pt-4">
-                    <Link to="/" onClick={() => setOpen(false)} className="flex w-fit items-center" aria-label="Mozice — accueil">
-                      <BrandLogo className="h-8" />
-                    </Link>
-                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                      Hôtels, appartements, restaurants et location de voitures à portée de clic.
-                    </p>
-                    <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-foreground">Explorer</p>
-                    <div className="mt-1 grid gap-1">
-                      {NAV_ITEMS.slice(1).map((item) => (
-                        <Link
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setOpen(false)}
-                          className="rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
-                    </div>
-                    <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-foreground">Professionnels</p>
-                    <div className="mt-1 grid gap-1">
-                      {[
-                        ['Tarifs et abonnements', '/pricing'],
-                        ['Publier mes annonces', '/register'],
-                        ['Espace professionnel', '/login'],
-                        ['Conditions générales', '/legal'],
-                        ['Politique de confidentialité', '/legal#privacy'],
-                      ].map(([label, path]) => (
-                        <Link
-                          key={path}
-                          to={path}
-                          onClick={() => setOpen(false)}
-                          className="rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                        >
-                          {label}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
                   <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
                     {user ? (
                       <>
@@ -305,7 +265,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      {!isHome && <footer className="mt-16 border-t border-border bg-card">
+      {!isHome && <footer className="mt-16 hidden border-t border-border bg-card md:block">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 md:grid-cols-4 md:px-6">
           <div className="md:col-span-2">
             <Link to="/" className="flex w-fit items-center" aria-label="Mozice — accueil">
@@ -340,7 +300,7 @@ export function PublicLayout() {
           © {new Date().getFullYear()} Mozice. Tous droits réservés.
         </div>
       </footer>}
-      <MobileBottomNav />
+      <MobileBottomNav isPro={isPro} isAdmin={isAdmin} />
     </div>
   );
 }
