@@ -11,7 +11,7 @@ SELECT
     SELECT li.url
     FROM public.listing_images li
     WHERE li.listing_id = l.id
-      AND public.listing_is_public(li.id)
+      AND public.listing_is_public(l.id)
     ORDER BY li.sort_order, li.created_at
     LIMIT 1
   ) AS image_url
