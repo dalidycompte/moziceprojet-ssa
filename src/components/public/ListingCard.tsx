@@ -148,9 +148,6 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
           <span className="truncate text-xs text-muted-foreground">{listing.business_name ?? 'Mozice'}</span>
           <div className="flex shrink-0 items-center gap-1.5">
-            <Button asChild size="sm" variant="secondary">
-              <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
-            </Button>
             {isCarRental && (
               <Badge
                 className={cn(
@@ -161,6 +158,9 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
                 {RENTAL_AVAILABILITY_LABEL[listing.rental_availability] ?? 'Disponible'}
               </Badge>
             )}
+            <Button asChild size="sm" variant="secondary">
+              <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
+            </Button>
           </div>
         </div>
       </div>
