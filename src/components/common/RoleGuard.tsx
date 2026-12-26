@@ -27,7 +27,7 @@ export function RoleGuard({ children, require }: RoleGuardProps) {
   }
 
   if (require === 'pro' && !profile?.account_type && profile?.role !== 'admin') {
-    return <Navigate to="/register" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
