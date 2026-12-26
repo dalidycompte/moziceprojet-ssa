@@ -69,6 +69,7 @@ import { formatCurrency, formatDate, initials } from '@/lib/format';
 import {
   fetchPaymentsWithPlan,
   fetchSubscriptionWithPlan,
+  grantFreePeriod,
   logAdminAction,
   setUserBanned,
   setUserSuspended,
@@ -136,6 +137,9 @@ export default function AdminUsersPage() {
   const [detailProfile, setDetailProfile] = useState<Profile | null>(null);
   const [detail, setDetail] = useState<DetailData | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [grantDialogOpen, setGrantDialogOpen] = useState(false);
+  const [grantDays, setGrantDays] = useState('30');
+  const [granting, setGranting] = useState(false);
 
   const [editTarget, setEditTarget] = useState<Profile | null>(null);
   const [editForm, setEditForm] = useState<EditForm>({
@@ -184,6 +188,20 @@ export default function AdminUsersPage() {
     });
     return map;
   }, [businesses]);
+
+  const grantExpiryPreview = useMemo(() => {
+    const days = Number(grantDays);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) return null;
+    const subscription = detail?.subscription;
+    const currentExpiry = subscription ? new Date(subscription.expires_at).getTime() : 0;
+    const extendCurrent = Boolean(
+      subscription &&
+      (subscription.status === 'active' || subscription.status === 'trial') &&
+      currentExpiry > Date.now(),
+    );
+    const base = extendCurrent ? currentExpiry : Date.now();
+    return new Date(base + days * 86400000);
+  }, [detail?.subscription, grantDays]);
 
   const cityOptions = useMemo(() => {
     const set = new Set<string>();
@@ -261,6 +279,46 @@ export default function AdminUsersPage() {
       toast.error(`Détail indisponible : ${(err as Error).message}`);
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const confirmGrant = async () => {
+    if (!detailProfile) return;
+    const business = businessByOwner.get(detailProfile.id);
+    const days = Number(grantDays);
+    if (!business) {
+      toast.error('Aucun établissement professionnel n’est associé à ce compte.');
+      return;
+    }
+    if (!Number.isInteger(days) || days < 1 || days > 3650 || !grantExpiryPreview) {
+      toast.error('Choisissez une durée comprise entre 1 et 3 650 jours.');
+      return;
+    }
+
+    setGranting(true);
+    try {
+      await grantFreePeriod(business.id, detailProfile.id, days);
+      if (user?.id) {
+        await logAdminAction({
+          adminId: user.id,
+          action: 'subscription.admin_granted',
+          targetType: 'subscription',
+          targetId: detail?.subscription?.id ?? business.id,
+          details: {
+            business_id: business.id,
+            owner_id: detailProfile.id,
+            duration_days: days,
+            expires_at: grantExpiryPreview.toISOString(),
+          },
+        });
+      }
+      toast.success(`Abonnement actif jusqu’au ${formatDate(grantExpiryPreview.toISOString())}.`);
+      setGrantDialogOpen(false);
+      await openDetail(detailProfile);
+    } catch (err) {
+      toast.error(`Impossible d’ajouter l’abonnement : ${(err as Error).message}`);
+    } finally {
+      setGranting(false);
     }
   };
 
@@ -729,8 +787,22 @@ export default function AdminUsersPage() {
               ) : (
                 <>
                   <div>
-                    <h3 className="text-sm font-semibold">Abonnement</h3>
-                    {detail?.subscription ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold">Abonnement</h3>
+                      {businessByOwner.get(detailProfile.id) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={detailLoading}
+                          onClick={() => { setGrantDays('30'); setGrantDialogOpen(true); }}
+                        >
+                          Ajouter un abonnement
+                        </Button>
+                      )}
+                    </div>
+                    {!businessByOwner.get(detailProfile.id) ? (
+                      <p className="mt-2 text-xs text-muted-foreground">Aucun établissement professionnel n’est associé à ce compte.</p>
+                    ) : detail?.subscription ? (
                       <div className="mt-2 rounded-lg border border-border p-3">
                         <div className="flex items-center justify-between gap-2">
                           <p className="min-w-0 truncate text-sm font-medium">
@@ -812,6 +884,40 @@ export default function AdminUsersPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <Dialog open={grantDialogOpen} onOpenChange={(open) => !granting && setGrantDialogOpen(open)}>
+        <DialogContent className="max-w-[calc(100%-2rem)] md:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ajouter un abonnement</DialogTitle>
+            <DialogDescription className="text-pretty">
+              L’accès est activé sans paiement. La durée s’ajoute à l’échéance actuelle si elle est encore future; sinon elle commence aujourd’hui.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="grant-subscription-days">Durée en jours</Label>
+            <Input
+              id="grant-subscription-days"
+              type="number"
+              min={1}
+              max={3650}
+              step={1}
+              value={grantDays}
+              onChange={(event) => setGrantDays(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {grantExpiryPreview
+                ? `Nouvelle échéance prévue : ${formatDate(grantExpiryPreview.toISOString())}.`
+                : 'La durée doit être comprise entre 1 et 3 650 jours.'}
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" disabled={granting} onClick={() => setGrantDialogOpen(false)}>Annuler</Button>
+            <Button disabled={granting || !grantExpiryPreview} onClick={() => void confirmGrant()}>
+              {granting ? 'Activation…' : 'Activer l’abonnement'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(editTarget)} onOpenChange={(open) => !open && setEditTarget(null)}>
         <DialogContent className="max-w-[calc(100%-2rem)] md:max-w-md">

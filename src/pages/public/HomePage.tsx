@@ -31,8 +31,8 @@ import { useCountryLocation } from '@/contexts/CountryContext';
 import { ACCOUNT_TYPES } from '@/lib/constants';
 import { COUNTRIES } from '@/lib/countries';
 import { useFavoriteToggle } from '@/lib/favorites';
-import { fetchCategoryCounts, fetchCities, fetchDistricts, fetchHomeSections, fetchVideoFeed } from '@/services/api';
-import type { AccountType, ListingCardData, VideoFeedItem } from '@/types/types';
+import { fetchCategoryCounts, fetchCities, fetchDistricts, fetchHomeSections, fetchTrialSettings, fetchVideoFeed } from '@/services/api';
+import type { AccountType, ListingCardData, TrialSettings, VideoFeedItem } from '@/types/types';
 
 const CATEGORY_ICONS: Record<AccountType, LucideIcon> = {
   hotel: Building2,
@@ -137,6 +137,7 @@ export default function HomePage() {
   const [locating, setLocating] = useState(false);
   const [videos, setVideos] = useState<VideoFeedItem[]>([]);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [trialSettings, setTrialSettings] = useState<TrialSettings | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,6 +161,20 @@ export default function HomePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    fetchTrialSettings()
+      .then((settings) => {
+        if (active) setTrialSettings(settings);
+      })
+      .catch(() => {
+        if (active) setTrialSettings(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -540,7 +555,10 @@ export default function HomePage() {
             <div className="min-w-0">
               <h2 className="text-lg font-bold text-balance md:text-2xl">Vous êtes un professionnel ?</h2>
               <p className="mt-2 max-w-xl text-sm text-pretty text-sidebar-foreground/75">
-                Publiez vos annonces et développez votre activité. Essai gratuit de 7 jours.
+                Publiez vos annonces et développez votre activité.
+                {trialSettings?.enabled && trialSettings.days > 0
+                  ? ` Essai gratuit de ${trialSettings.days} jour${trialSettings.days === 1 ? '' : 's'}.`
+                  : ''}
               </p>
             </div>
             <div className="flex shrink-0 flex-col gap-2 md:flex-row">

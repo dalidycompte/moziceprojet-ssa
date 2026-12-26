@@ -705,7 +705,8 @@ export async function fetchSubscription(businessId: string): Promise<Subscriptio
     .from('subscriptions')
     .select('*')
     .eq('business_id', businessId)
-    .order('expires_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
@@ -942,20 +943,27 @@ export async function fetchAdminLogs() {
 export async function grantFreePeriod(businessId: string, ownerId: string, days: number): Promise<void> {
   const { data: current, error: readError } = await supabase
     .from('subscriptions')
-    .select('id, expires_at')
+    .select('id, expires_at, started_at, status')
     .eq('business_id', businessId)
-    .order('expires_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (readError) throw readError;
 
-  const base = current && new Date(current.expires_at).getTime() > Date.now() ? new Date(current.expires_at) : new Date();
+  const now = new Date();
+  const extendCurrent = Boolean(
+    current &&
+    (current.status === 'active' || current.status === 'trial') &&
+    new Date(current.expires_at).getTime() > now.getTime(),
+  );
+  const base = extendCurrent && current ? new Date(current.expires_at) : now;
   const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
 
   if (current) {
     const { error } = await supabase
       .from('subscriptions')
-      .update({ status: 'active', expires_at: expiresAt })
+      .update({ status: 'active', started_at: extendCurrent ? current.started_at : now.toISOString(), expires_at: expiresAt })
       .eq('id', current.id);
     if (error) throw error;
     return;
@@ -1159,7 +1167,8 @@ export async function fetchSubscriptionWithPlan(
     .from('subscriptions')
     .select('*, subscription_plans!subscriptions_plan_id_fkey(name)')
     .eq('business_id', businessId)
-    .order('expires_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
@@ -1626,24 +1635,54 @@ export interface VisitorCountryStats {
   anonymous: number;
 }
 
-export async function fetchVisitorCountryStats(days = 30): Promise<VisitorCountryStats[]> {
+export interface VisitorCountryDailyStats extends VisitorCountryStats {
+  eventDate: string;
+}
+
+export interface VisitorCountryAnalytics {
+  byCountry: VisitorCountryStats[];
+  daily: VisitorCountryDailyStats[];
+}
+
+export async function fetchVisitorCountryStats(days = 30): Promise<VisitorCountryAnalytics> {
+  const periodDays = Math.min(365, Math.max(1, Math.round(days)));
   const since = new Date();
-  since.setUTCDate(since.getUTCDate() - Math.max(1, days - 1));
-  const { data, error } = await supabase
-    .from('visitor_country_events')
-    .select('country_code, user_id, event_date')
-    .gte('event_date', since.toISOString().slice(0, 10))
-    .limit(10000);
-  if (error) throw error;
-  const totals = new Map<string, VisitorCountryStats>();
-  for (const row of data ?? []) {
-    const item = totals.get(row.country_code) ?? { countryCode: row.country_code, visits: 0, registered: 0, anonymous: 0 };
-    item.visits += 1;
-    if (row.user_id) item.registered += 1;
-    else item.anonymous += 1;
-    totals.set(row.country_code, item);
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - periodDays + 1);
+  const startDate = since.toISOString().slice(0, 10);
+  const endDate = new Date().toISOString().slice(0, 10);
+  const pageSize = 1000;
+  const rows: { country_code: string; event_date: string; visits: number; registered: number; anonymous: number }[] = [];
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .rpc('admin_visitor_country_stats', { p_start_date: startDate, p_end_date: endDate })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
   }
-  return [...totals.values()].sort((a, b) => b.visits - a.visits);
+
+  const countries = new Map<string, VisitorCountryStats>();
+  const daily = rows.map((row) => ({
+    countryCode: row.country_code,
+    eventDate: row.event_date,
+    visits: Number(row.visits),
+    registered: Number(row.registered),
+    anonymous: Number(row.anonymous),
+  }));
+  for (const row of daily) {
+    const item = countries.get(row.countryCode) ?? { countryCode: row.countryCode, visits: 0, registered: 0, anonymous: 0 };
+    item.visits += row.visits;
+    item.registered += row.registered;
+    item.anonymous += row.anonymous;
+    countries.set(row.countryCode, item);
+  }
+  return {
+    byCountry: [...countries.values()].sort((a, b) => b.visits - a.visits),
+    daily: daily.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || b.visits - a.visits),
+  };
 }
 
 export type PlatformMode = 'free' | 'paid';

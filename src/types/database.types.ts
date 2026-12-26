@@ -1530,6 +1530,16 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_visitor_country_stats: {
+        Args: { p_end_date: string; p_start_date: string }
+        Returns: {
+          anonymous: number
+          country_code: string
+          event_date: string
+          registered: number
+          visits: number
+        }[]
+      }
       business_is_visible: { Args: { bid: string }; Returns: boolean }
       get_user_role: {
         Args: { uid: string }
