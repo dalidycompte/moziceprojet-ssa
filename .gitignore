@@ -36,3 +36,6 @@ history/*.json
 .env
 .env.local
 .env.*.local
+
+# APK build output
+dist-apk/
