@@ -66,7 +66,7 @@ export const BILLING_PERIOD_LABEL: Record<BillingPeriod, string> = {
   yearly: 'Annuel',
 };
 
-export const AMENITY_OPTIONS = [
+export const HOTEL_AMENITY_OPTIONS = [
   'Wi-Fi',
   'Climatisation',
   'Piscine',
@@ -87,24 +87,39 @@ export const AMENITY_OPTIONS = [
   'Eau chaude',
   'Coffre-fort',
   'Minibar',
-  'Bureau',
-  'Groupes acceptés',
 ];
 
-export const SERVICE_OPTIONS = [
+export const HOTEL_SERVICE_OPTIONS = [
   'Réception 24h',
   'Room service',
   'Blanchisserie',
   'Navette aéroport',
   'Salle de conférence',
+  'Ménage quotidien',
+  'Service continu',
+];
+
+export const APARTMENT_AMENITY_OPTIONS = [
+  'Wi-Fi',
+  'Climatisation',
+  'Parking',
+  'Cuisine équipée',
+  'Machine à laver',
+  'Balcon',
+  'Terrasse',
+  'Eau chaude',
+  'Meublé',
+  'Jardin',
+  'Piscine',
+];
+
+export const APARTMENT_SERVICE_OPTIONS = [
   'Ménage hebdomadaire',
   'Eau et électricité inclus',
-  'Service continu',
-  'Plats à emporter',
-  'Réservation de table',
-  'Assurance tous risques',
-  'Assistance 24h',
-  'Kilométrage illimité',
+  'Gardiennage',
+  'Maintenance',
+  'Internet inclus',
+  'Parking sécurisé',
 ];
 
 export const TRANSMISSION_OPTIONS = ['Automatique', 'Manuelle'];

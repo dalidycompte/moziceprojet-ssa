@@ -10,7 +10,6 @@ import { type CarRentalFormState, CarRentalListingForm } from '@/components/pro/
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -28,7 +27,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { readDraft, useFormDraft } from '@/hooks/use-form-draft';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { ACCOUNT_TYPES, AMENITY_OPTIONS, CATEGORY_LABEL, SERVICE_OPTIONS } from '@/lib/constants';
+import {
+  ACCOUNT_TYPES,
+  APARTMENT_AMENITY_OPTIONS,
+  APARTMENT_SERVICE_OPTIONS,
+  CATEGORY_LABEL,
+  HOTEL_AMENITY_OPTIONS,
+  HOTEL_SERVICE_OPTIONS,
+} from '@/lib/constants';
 import { generateListingDescription } from '@/lib/description-generator';
 import { cn } from '@/lib/utils';
 import {
@@ -488,6 +494,9 @@ export default function ProListingFormPage() {
     if (!isRestaurant && !isSimpleApartment && !hasPrice) nextErrors.price = 'Renseignez au moins un tarif.';
     if (isSimpleApartment) {
       if (!form.simplePropertyType) nextErrors.simplePropertyType = 'Choisissez le type de bien.';
+      if (!form.amenities.includes('Douche intérieure') && !form.amenities.includes('Douche extérieure')) {
+        nextErrors.shower = 'Choisissez une douche intérieure ou extérieure.';
+      }
       if (!form.depositMonths) nextErrors.depositMonths = 'Choisissez le nombre de mois de caution.';
       if (toNumber(form.priceMonth) === null || toNumber(form.priceMonth)! < 0) nextErrors.priceMonth = 'Indiquez un loyer mensuel valide.';
       if (toInt(form.bedrooms) === null || toInt(form.bedrooms)! < 0) nextErrors.bedrooms = 'Choisissez le nombre de chambres.';
@@ -736,6 +745,8 @@ export default function ProListingFormPage() {
                   update('category', nextCategory);
                   if (nextCategory !== 'apartment') { update('apartmentVariant', ''); update('simplePropertyType', ''); }
                   if (nextCategory !== 'restaurant') update('restaurantVariant', '');
+                  update('amenities', []);
+                  update('services', []);
                 }}
                 disabled={categoryLocked}
               >
@@ -924,7 +935,7 @@ export default function ProListingFormPage() {
                 />
               </div>
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="listing-address">Adresse</Label>
+                <Label htmlFor="listing-address">Adresse <span className="text-muted-foreground">(facultatif)</span></Label>
                 <Input
                   id="listing-address"
                   value={form.address}
@@ -1108,23 +1119,38 @@ export default function ProListingFormPage() {
               <div className="space-y-2">
                 <Label>Équipements</Label>
                 <ChipGroup
-                  options={AMENITY_OPTIONS}
+                  options={form.category === 'hotel' ? HOTEL_AMENITY_OPTIONS : APARTMENT_AMENITY_OPTIONS}
                   selected={form.amenities}
                   onToggle={(option) => toggleIn('amenities', option)}
                 />
               </div>
 
               {isSimpleApartment && (
-                <label className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
-                  <Checkbox checked={form.amenities.includes('Douche extérieure')} onCheckedChange={() => toggleIn('amenities', 'Douche extérieure')} />
-                  <span>Douche extérieure</span>
-                </label>
+                <div className="space-y-2">
+                  <Label htmlFor="listing-shower">Douche *</Label>
+                  <Select
+                    value={form.amenities.includes('Douche intérieure') ? 'indoor' : form.amenities.includes('Douche extérieure') ? 'outdoor' : ''}
+                    onValueChange={(value) => {
+                      setForm((current) => ({
+                        ...current,
+                        amenities: [...current.amenities.filter((item) => item !== 'Douche intérieure' && item !== 'Douche extérieure'), value === 'indoor' ? 'Douche intérieure' : 'Douche extérieure'],
+                      }));
+                    }}
+                  >
+                    <SelectTrigger id="listing-shower" aria-invalid={Boolean(errors.shower)} className={errors.shower ? 'border-destructive' : undefined}><SelectValue placeholder="Choisir le type de douche" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="indoor">Douche intérieure</SelectItem>
+                      <SelectItem value="outdoor">Douche extérieure</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {errors.shower && <p className="text-xs text-destructive">{errors.shower}</p>}
+                </div>
               )}
 
               <div className="space-y-2">
                 <Label>Services</Label>
                 <ChipGroup
-                  options={SERVICE_OPTIONS}
+                  options={form.category === 'hotel' ? HOTEL_SERVICE_OPTIONS : APARTMENT_SERVICE_OPTIONS}
                   selected={form.services}
                   onToggle={(option) => toggleIn('services', option)}
                 />
