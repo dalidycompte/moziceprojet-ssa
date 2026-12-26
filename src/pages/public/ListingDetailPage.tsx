@@ -43,7 +43,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
-import { CATEGORY_LABEL, CATEGORY_PATH, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
+import { CATEGORY_LABEL, CATEGORY_PATH, listingCategoryLabel, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import {
   directionsUrl,
   formatCurrency,
@@ -202,7 +202,15 @@ function StayBlock({ listing }: { listing: ListingDetail }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <InfoTile icon={BedDouble} label="Chambres" value={listing.bedrooms ? String(listing.bedrooms) : '—'} />
-        <InfoTile icon={Bath} label="Salles de bain" value={listing.bathrooms ? String(listing.bathrooms) : '—'} />
+        {listing.apartment_variant === 'simple' ? (
+          <>
+            <InfoTile icon={Users} label="Salons" value={listing.living_rooms === null ? '—' : String(listing.living_rooms)} />
+            <InfoTile icon={FileText} label="Caution" value={listing.deposit_months ? `${listing.deposit_months} mois` : '—'} />
+            <InfoTile icon={FileText} label="Frais d’agence" value={listing.agency_fee === null ? '—' : formatCurrency(listing.agency_fee, listing.currency)} />
+          </>
+        ) : (
+          <InfoTile icon={Bath} label="Salles de bain" value={listing.bathrooms ? String(listing.bathrooms) : '—'} />
+        )}
       </div>
       {listing.conditions && <TextRow icon={FileText} label="Conditions" value={listing.conditions} />}
       {listing.opening_hours && <TextRow icon={Clock} label="Horaires d’ouverture" value={listing.opening_hours} />}
@@ -546,7 +554,13 @@ export default function ListingDetailPage() {
         <Skeleton className="mt-4 h-8 w-3/4" />
         <Skeleton className="mt-2 h-4 w-1/2" />
         <Skeleton className="mt-5 aspect-[16/10] w-full rounded-lg md:aspect-[21/9]" />
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {listing.category === 'apartment' && listing.apartment_variant === 'simple' && (
+        <aside className="mt-4 rounded-lg border border-warning/50 bg-warning/10 p-4 text-sm leading-relaxed text-foreground" role="alert">
+          Attention : ne versez aucune caution ni avance de loyer avant d'avoir visité le logement, vérifié les informations du propriétaire ou de l'agence et signé un document de décharge ou un contrat de location.
+        </aside>
+      )}
+
+      <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="space-y-3 md:col-span-2">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-11/12" />
@@ -631,6 +645,9 @@ export default function ListingDetailPage() {
               Vérifié
             </Badge>
           )}
+          <Badge variant="secondary" className="shrink-0">
+            {listingCategoryLabel(listing.category, listing.apartment_variant, listing.restaurant_variant, listing.simple_property_type)}
+          </Badge>
           {listing.is_sponsored && (
             <Badge variant="secondary" className="shrink-0">
               Sponsorisé

@@ -39,6 +39,9 @@ export interface ListingCardData {
   business_id: string;
   title: string;
   category: AccountType;
+  apartment_variant: string | null;
+  simple_property_type: string | null;
+  restaurant_variant: string | null;
   city: string | null;
   district: string | null;
   price_hour: number | null;

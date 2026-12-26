@@ -67,6 +67,12 @@ interface FormState {
   currency: string;
   bedrooms: string;
   bathrooms: string;
+  livingRooms: string;
+  depositMonths: string;
+  agencyFee: string;
+  apartmentVariant: 'residential' | 'simple' | '';
+  simplePropertyType: 'house' | 'studio' | 'office' | '';
+  restaurantVariant: 'restaurant' | 'bakery' | '';
   seats: string;
   amenities: string[];
   services: string[];
@@ -115,6 +121,12 @@ const EMPTY_FORM: FormState = {
   currency: 'XOF',
   bedrooms: '',
   bathrooms: '',
+  livingRooms: '',
+  depositMonths: '',
+  agencyFee: '',
+  apartmentVariant: '',
+  simplePropertyType: '',
+  restaurantVariant: '',
   seats: '',
   amenities: [],
   services: [],
@@ -186,6 +198,12 @@ function fromListing(listing: Listing): FormState {
     currency: listing.currency || 'XOF',
     bedrooms: listing.bedrooms === null ? '' : String(listing.bedrooms),
     bathrooms: listing.bathrooms === null ? '' : String(listing.bathrooms),
+    livingRooms: listing.living_rooms === null ? '' : String(listing.living_rooms),
+    depositMonths: listing.deposit_months === null ? '' : String(listing.deposit_months),
+    agencyFee: listing.agency_fee === null ? '' : String(listing.agency_fee),
+    apartmentVariant: (listing.apartment_variant as FormState['apartmentVariant']) ?? (listing.category === 'apartment' ? 'residential' : ''),
+    simplePropertyType: (listing.simple_property_type as FormState['simplePropertyType']) ?? '',
+    restaurantVariant: (listing.restaurant_variant as FormState['restaurantVariant']) ?? (listing.category === 'restaurant' ? 'restaurant' : ''),
     seats: listing.seats === null ? '' : String(listing.seats),
     amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
     services: Array.isArray(listing.services) ? listing.services : [],
@@ -400,6 +418,7 @@ export default function ProListingFormPage() {
   const categoryLocked = !isEdit && Boolean(business?.account_type ?? profile?.account_type);
   const isLodging = form.category === 'hotel' || form.category === 'apartment';
   const isRestaurant = form.category === 'restaurant';
+  const isSimpleApartment = isLodging && form.category === 'apartment' && form.apartmentVariant === 'simple';
   const isCarRental = form.category === 'car_rental';
 
   const priceFields = useMemo(
@@ -526,11 +545,17 @@ export default function ProListingFormPage() {
         price_sejour: isCarRental ? null : toNumber(form.priceSejour),
         currency: form.currency,
         bedrooms: isLodging ? toInt(form.bedrooms) : null,
-        bathrooms: isLodging ? toInt(form.bathrooms) : null,
+        bathrooms: isLodging && !isSimpleApartment ? toInt(form.bathrooms) : null,
+        living_rooms: isSimpleApartment ? toInt(form.livingRooms) : null,
+        deposit_months: isSimpleApartment ? toInt(form.depositMonths) : null,
+        agency_fee: isSimpleApartment ? toNumber(form.agencyFee) : null,
+        apartment_variant: isLodging ? (form.apartmentVariant || (form.category === 'hotel' ? 'residential' : null)) : null,
+        simple_property_type: isSimpleApartment ? form.simplePropertyType || null : null,
+        restaurant_variant: isRestaurant ? (form.restaurantVariant || 'restaurant') : null,
         seats: isRestaurant || isCarRental ? toInt(form.seats) : null,
         amenities: isLodging || isCarRental ? form.amenities : [],
-        services: isLodging || isCarRental ? form.services : [],
-        conditions: conditions || null,
+        services: isLodging && !isSimpleApartment || isCarRental ? form.services : [],
+        conditions: isSimpleApartment ? null : conditions || null,
         opening_hours: isRestaurant ? form.openingHours.trim() || null : null,
         vehicle_brand: isCarRental ? form.vehicleBrand.trim() || null : null,
         vehicle_model: isCarRental ? form.vehicleModel.trim() || null : null,
@@ -693,7 +718,12 @@ export default function ProListingFormPage() {
               <Label>Catégorie *</Label>
               <Select
                 value={form.category}
-                onValueChange={(value) => update('category', value as AccountType)}
+                onValueChange={(value) => {
+                  const nextCategory = value as AccountType;
+                  update('category', nextCategory);
+                  if (nextCategory !== 'apartment') { update('apartmentVariant', ''); update('simplePropertyType', ''); }
+                  if (nextCategory !== 'restaurant') update('restaurantVariant', '');
+                }}
                 disabled={categoryLocked}
               >
                 <SelectTrigger>
@@ -713,6 +743,47 @@ export default function ProListingFormPage() {
                   : 'La catégorie détermine les champs spécifiques affichés plus bas.'}
               </p>
             </div>
+
+            {form.category === 'apartment' && (
+              <div className="grid gap-4 rounded-lg border border-primary/20 bg-primary/5 p-4 md:grid-cols-2">
+                <div className="min-w-0 space-y-2">
+                  <Label>Type d’appartement *</Label>
+                  <Select value={form.apartmentVariant} onValueChange={(value) => update('apartmentVariant', value as FormState['apartmentVariant'])}>
+                    <SelectTrigger><SelectValue placeholder="Choisir un type" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="residential">Appartement résidentiel</SelectItem>
+                      <SelectItem value="simple">Appartement simple</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {isSimpleApartment && (
+                  <div className="min-w-0 space-y-2">
+                    <Label>Type de bien *</Label>
+                    <Select value={form.simplePropertyType} onValueChange={(value) => update('simplePropertyType', value as FormState['simplePropertyType'])}>
+                      <SelectTrigger><SelectValue placeholder="Maison, studio ou bureau" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="house">Maison</SelectItem>
+                        <SelectItem value="studio">Studio</SelectItem>
+                        <SelectItem value="office">Bureau</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {form.category === 'restaurant' && (
+              <div className="min-w-0 space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-4">
+                <Label>Type d’établissement *</Label>
+                <Select value={form.restaurantVariant} onValueChange={(value) => update('restaurantVariant', value as FormState['restaurantVariant'])}>
+                  <SelectTrigger><SelectValue placeholder="Restaurant ou pâtisserie" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="restaurant">Restaurant</SelectItem>
+                    <SelectItem value="bakery">Pâtisserie</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -981,7 +1052,7 @@ export default function ProListingFormPage() {
         {isLodging && (
           <Card className="border-border shadow-card">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Hébergement</CardTitle>
+              <CardTitle className="text-base">{isSimpleApartment ? 'Appartement simple' : 'Hébergement'}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
@@ -996,7 +1067,7 @@ export default function ProListingFormPage() {
                     placeholder="2"
                   />
                 </div>
-                <div className="min-w-0 space-y-2">
+                {!isSimpleApartment && <div className="min-w-0 space-y-2">
                   <Label htmlFor="listing-bathrooms">Salles de bains</Label>
                   <Input
                     id="listing-bathrooms"
@@ -1006,7 +1077,14 @@ export default function ProListingFormPage() {
                     onChange={(event) => update('bathrooms', event.target.value)}
                     placeholder="1"
                   />
-                </div>
+                </div>}
+                {isSimpleApartment && (
+                  <>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-living-rooms">Salons</Label><Input id="listing-living-rooms" type="number" min="0" value={form.livingRooms} onChange={(event) => update('livingRooms', event.target.value)} placeholder="1" /></div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-deposit-months">Caution (mois)</Label><Input id="listing-deposit-months" type="number" min="1" max="10" value={form.depositMonths} onChange={(event) => update('depositMonths', event.target.value)} placeholder="1 à 10" /></div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-agency-fee">Frais d’agence</Label><Input id="listing-agency-fee" type="number" min="0" step="any" value={form.agencyFee} onChange={(event) => update('agencyFee', event.target.value)} placeholder="0" /></div>
+                  </>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -1027,7 +1105,7 @@ export default function ProListingFormPage() {
                 />
               </div>
 
-              <div className="space-y-2">
+              {!isSimpleApartment && <div className="space-y-2">
                 <Label htmlFor="listing-conditions">Conditions de location</Label>
                 <Textarea
                   id="listing-conditions"
@@ -1036,7 +1114,7 @@ export default function ProListingFormPage() {
                   rows={3}
                   placeholder="Ex. Caution d'un mois, arrivée à partir de 14h, départ avant 11h."
                 />
-              </div>
+              </div>}
             </CardContent>
           </Card>
         )}

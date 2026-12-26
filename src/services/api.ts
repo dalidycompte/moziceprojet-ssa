@@ -35,7 +35,7 @@ const CARD_COLUMNS = `
   id, business_id, title, category, city, district,
   price_hour, price_day, price_night, price_week, price_month, price_sejour, currency,
   rating_avg, reviews_count, views_count, is_verified, is_sponsored,
-  bedrooms, bathrooms, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
+  bedrooms, bathrooms, living_rooms, apartment_variant, simple_property_type, restaurant_variant, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
   fuel_type, vehicle_body_type, rental_availability, created_at,
   business_name, image_url
 `;
@@ -51,6 +51,9 @@ function toCard(row: RawCard): ListingCardData {
     business_id: row.business_id as string,
     title: row.title as string,
     category: row.category as AccountType,
+    apartment_variant: (row.apartment_variant as string) ?? null,
+    simple_property_type: (row.simple_property_type as string) ?? null,
+    restaurant_variant: (row.restaurant_variant as string) ?? null,
     city: (row.city as string) ?? null,
     district: (row.district as string) ?? null,
     price_hour: row.price_hour as number | null,

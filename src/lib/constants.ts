@@ -16,6 +16,18 @@ export const CATEGORY_LABEL: Record<AccountType, string> = {
   car_rental: 'Location de voitures',
 };
 
+export function listingCategoryLabel(category: AccountType, apartmentVariant?: string | null, restaurantVariant?: string | null, simplePropertyType?: string | null): string {
+  if (category === 'apartment') {
+    if (apartmentVariant === 'simple') {
+      const propertyLabels: Record<string, string> = { house: 'Maison', studio: 'Studio', office: 'Bureau' };
+      return `Appartement simple${simplePropertyType ? ` · ${propertyLabels[simplePropertyType] ?? simplePropertyType}` : ''}`;
+    }
+    if (apartmentVariant === 'residential') return 'Appartement résidentiel';
+  }
+  if (category === 'restaurant' && restaurantVariant === 'bakery') return 'Pâtisserie';
+  return CATEGORY_LABEL[category];
+}
+
 export const CATEGORY_PATH: Record<AccountType, string> = {
   hotel: '/hotels',
   apartment: '/apartments',

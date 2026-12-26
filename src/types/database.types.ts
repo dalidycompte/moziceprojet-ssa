@@ -12,72 +12,8 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.2"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
-      chariow_pulse_deliveries: {
-        Row: {
-          created_at: string
-          delivery_id: string
-          error: string | null
-          event: string
-          license_key: string | null
-          payload: Json | null
-          processed_at: string | null
-          pulse_id: string | null
-          sale_id: string | null
-          status: string
-        }
-        Insert: {
-          created_at?: string
-          delivery_id: string
-          error?: string | null
-          event: string
-          license_key?: string | null
-          payload?: Json | null
-          processed_at?: string | null
-          pulse_id?: string | null
-          sale_id?: string | null
-          status?: string
-        }
-        Update: {
-          created_at?: string
-          delivery_id?: string
-          error?: string | null
-          event?: string
-          license_key?: string | null
-          payload?: Json | null
-          processed_at?: string | null
-          pulse_id?: string | null
-          sale_id?: string | null
-          status?: string
-        }
-        Relationships: []
-      }
       admin_logs: {
         Row: {
           action: string
@@ -197,6 +133,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "businesses_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
             foreignKeyName: "businesses_owner_id_fkey"
             columns: ["owner_id"]
             isOneToOne: false
@@ -211,6 +154,46 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      chariow_pulse_deliveries: {
+        Row: {
+          created_at: string
+          delivery_id: string
+          error: string | null
+          event: string
+          license_key: string | null
+          payload: Json | null
+          processed_at: string | null
+          pulse_id: string | null
+          sale_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_id: string
+          error?: string | null
+          event: string
+          license_key?: string | null
+          payload?: Json | null
+          processed_at?: string | null
+          pulse_id?: string | null
+          sale_id?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_id?: string
+          error?: string | null
+          event?: string
+          license_key?: string | null
+          payload?: Json | null
+          processed_at?: string | null
+          pulse_id?: string | null
+          sale_id?: string | null
+          status?: string
+        }
+        Relationships: []
       }
       cities: {
         Row: {
@@ -235,19 +218,15 @@ export type Database = {
           is_active?: boolean
           name?: string
         }
-        Relationships: []
-      }
-      countries: {
-        Row: { code: string; dialing_code: string; name: string }
-        Insert: { code: string; dialing_code: string; name: string }
-        Update: { code?: string; dialing_code?: string; name?: string }
-        Relationships: []
-      }
-      visitor_country_events: {
-        Row: { country_code: string; created_at: string; event_date: string; id: string; user_id: string | null; visitor_id: string }
-        Insert: { country_code: string; created_at?: string; event_date?: string; id?: string; user_id?: string | null; visitor_id: string }
-        Update: { country_code?: string; created_at?: string; event_date?: string; id?: string; user_id?: string | null; visitor_id?: string }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cities_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       conversations: {
         Row: {
@@ -317,6 +296,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "conversations_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "conversations_owner_id_fkey"
             columns: ["owner_id"]
             isOneToOne: false
@@ -331,6 +317,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      countries: {
+        Row: {
+          code: string
+          dialing_code: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          dialing_code: string
+          name: string
+        }
+        Update: {
+          code?: string
+          dialing_code?: string
+          name?: string
+        }
+        Relationships: []
       }
       districts: {
         Row: {
@@ -385,6 +390,13 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorites_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
             referencedColumns: ["id"]
           },
           {
@@ -445,6 +457,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "listing_events_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "listing_events_viewer_id_fkey"
             columns: ["viewer_id"]
             isOneToOne: false
@@ -495,6 +514,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "listing_images_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "listing_images_owner_id_fkey"
             columns: ["owner_id"]
             isOneToOne: false
@@ -513,16 +539,19 @@ export type Database = {
       listings: {
         Row: {
           address: string | null
+          agency_fee: number | null
           amenities: string[]
+          apartment_variant: string | null
           bathrooms: number | null
           bedrooms: number | null
           business_id: string
           category: Database["public"]["Enums"]["account_type"]
           city: string | null
-          country_code: string
           conditions: string | null
+          country_code: string
           created_at: string
           currency: string
+          deposit_months: number | null
           description: string | null
           district: string | null
           fuel_type: string | null
@@ -530,6 +559,7 @@ export type Database = {
           is_sponsored: boolean
           is_verified: boolean
           latitude: number | null
+          living_rooms: number | null
           longitude: number | null
           maps_url: string | null
           opening_hours: string | null
@@ -546,9 +576,11 @@ export type Database = {
           rating_avg: number
           rejection_reason: string | null
           rental_availability: string
+          restaurant_variant: string | null
           reviews_count: number
           seats: number | null
           services: string[]
+          simple_property_type: string | null
           status: Database["public"]["Enums"]["listing_status"]
           street: string | null
           title: string
@@ -567,16 +599,19 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          agency_fee?: number | null
           amenities?: string[]
+          apartment_variant?: string | null
           bathrooms?: number | null
           bedrooms?: number | null
           business_id: string
           category: Database["public"]["Enums"]["account_type"]
           city?: string | null
-          country_code?: string
           conditions?: string | null
+          country_code?: string
           created_at?: string
           currency?: string
+          deposit_months?: number | null
           description?: string | null
           district?: string | null
           fuel_type?: string | null
@@ -584,6 +619,7 @@ export type Database = {
           is_sponsored?: boolean
           is_verified?: boolean
           latitude?: number | null
+          living_rooms?: number | null
           longitude?: number | null
           maps_url?: string | null
           opening_hours?: string | null
@@ -600,9 +636,11 @@ export type Database = {
           rating_avg?: number
           rejection_reason?: string | null
           rental_availability?: string
+          restaurant_variant?: string | null
           reviews_count?: number
           seats?: number | null
           services?: string[]
+          simple_property_type?: string | null
           status?: Database["public"]["Enums"]["listing_status"]
           street?: string | null
           title: string
@@ -620,16 +658,19 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          agency_fee?: number | null
           amenities?: string[]
+          apartment_variant?: string | null
           bathrooms?: number | null
           bedrooms?: number | null
           business_id?: string
           category?: Database["public"]["Enums"]["account_type"]
           city?: string | null
-          country_code?: string
           conditions?: string | null
+          country_code?: string
           created_at?: string
           currency?: string
+          deposit_months?: number | null
           description?: string | null
           district?: string | null
           fuel_type?: string | null
@@ -637,6 +678,7 @@ export type Database = {
           is_sponsored?: boolean
           is_verified?: boolean
           latitude?: number | null
+          living_rooms?: number | null
           longitude?: number | null
           maps_url?: string | null
           opening_hours?: string | null
@@ -653,9 +695,11 @@ export type Database = {
           rating_avg?: number
           rejection_reason?: string | null
           rental_availability?: string
+          restaurant_variant?: string | null
           reviews_count?: number
           seats?: number | null
           services?: string[]
+          simple_property_type?: string | null
           status?: Database["public"]["Enums"]["listing_status"]
           street?: string | null
           title?: string
@@ -678,6 +722,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "businesses"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listings_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "listings_owner_id_fkey"
@@ -914,8 +965,8 @@ export type Database = {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
           avatar_url: string | null
-          banned_at: string | null
           ban_reason: string | null
+          banned_at: string | null
           city: string | null
           country_code: string
           created_at: string
@@ -938,8 +989,8 @@ export type Database = {
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
           avatar_url?: string | null
-          banned_at?: string | null
           ban_reason?: string | null
+          banned_at?: string | null
           city?: string | null
           country_code?: string
           created_at?: string
@@ -961,8 +1012,8 @@ export type Database = {
         Update: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
           avatar_url?: string | null
-          banned_at?: string | null
           ban_reason?: string | null
+          banned_at?: string | null
           city?: string | null
           country_code?: string
           created_at?: string
@@ -981,7 +1032,15 @@ export type Database = {
           updated_at?: string
           username?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       reports: {
         Row: {
@@ -1015,6 +1074,13 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
             referencedColumns: ["id"]
           },
           {
@@ -1080,6 +1146,13 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "restaurant_dishes_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
             referencedColumns: ["id"]
           },
           {
@@ -1150,6 +1223,13 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "public_listings"
             referencedColumns: ["id"]
           },
         ]
@@ -1473,6 +1553,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "videos_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: true
+            referencedRelation: "public_listings"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "videos_owner_id_fkey"
             columns: ["owner_id"]
             isOneToOne: false
@@ -1488,13 +1575,145 @@ export type Database = {
           },
         ]
       }
+      visitor_country_events: {
+        Row: {
+          country_code: string
+          created_at: string
+          event_date: string
+          id: string
+          user_id: string | null
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          country_code: string
+          created_at?: string
+          event_date?: string
+          id?: string
+          user_id?: string | null
+          visitor_id: string
+        }
+        Update: {
+          country_code?: string
+          created_at?: string
+          event_date?: string
+          id?: string
+          user_id?: string | null
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visitor_country_events_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "visitor_country_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visitor_country_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       public_listings: {
-        Row: { [key: string]: unknown }
-        Insert: { [key: string]: unknown }
-        Update: { [key: string]: unknown }
-        Relationships: []
+        Row: {
+          address: string | null
+          amenities: string[] | null
+          bathrooms: number | null
+          bedrooms: number | null
+          business_id: string | null
+          business_name: string | null
+          category: Database["public"]["Enums"]["account_type"] | null
+          city: string | null
+          conditions: string | null
+          country_code: string | null
+          created_at: string | null
+          currency: string | null
+          description: string | null
+          district: string | null
+          fuel_type: string | null
+          id: string | null
+          image_url: string | null
+          is_sponsored: boolean | null
+          is_verified: boolean | null
+          latitude: number | null
+          longitude: number | null
+          maps_url: string | null
+          opening_hours: string | null
+          owner_id: string | null
+          phone: string | null
+          phone_clicks: number | null
+          price_day: number | null
+          price_from: number | null
+          price_hour: number | null
+          price_month: number | null
+          price_night: number | null
+          price_sejour: number | null
+          price_week: number | null
+          rating_avg: number | null
+          rejection_reason: string | null
+          rental_availability: string | null
+          reviews_count: number | null
+          seats: number | null
+          services: string[] | null
+          status: Database["public"]["Enums"]["listing_status"] | null
+          street: string | null
+          title: string | null
+          transmission: string | null
+          updated_at: string | null
+          vehicle_body_type: string | null
+          vehicle_brand: string | null
+          vehicle_model: string | null
+          vehicle_year: number | null
+          video_url: string | null
+          views_count: number | null
+          whatsapp: string | null
+          whatsapp_clicks: number | null
+          with_driver: boolean | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "listings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listings_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "listings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       public_profiles: {
         Row: {
@@ -1526,7 +1745,6 @@ export type Database = {
       }
     }
     Functions: {
-      record_visitor_country: { Args: { p_country_code: string; p_visitor_id: string }; Returns: undefined }
       add_video_comment: {
         Args: {
           p_author_name: string
@@ -1547,6 +1765,7 @@ export type Database = {
         }[]
       }
       business_is_visible: { Args: { bid: string }; Returns: boolean }
+      get_user_banned_at: { Args: { uid: string }; Returns: string }
       get_user_role: {
         Args: { uid: string }
         Returns: Database["public"]["Enums"]["user_role"]
@@ -1564,6 +1783,10 @@ export type Database = {
         }[]
       }
       listing_is_public: { Args: { lid: string }; Returns: boolean }
+      record_visitor_country: {
+        Args: { p_country_code: string; p_visitor_id: string }
+        Returns: undefined
+      }
       refresh_subscription_statuses: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -1740,9 +1963,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       account_type: ["hotel", "apartment", "restaurant", "car_rental"],

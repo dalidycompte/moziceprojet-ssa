@@ -2,7 +2,7 @@ import { BadgeCheck, Cog, Fuel, Heart, MapPin, Star, Users } from 'lucide-react'
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CATEGORY_LABEL, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
+import { listingCategoryLabel, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import { formatCurrency, primaryPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ListingCardData } from '@/types/types';
@@ -67,7 +67,7 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
         </Link>
         <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
           <Badge className="rounded-md bg-card/95 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur">
-            {CATEGORY_LABEL[listing.category]}
+            {listingCategoryLabel(listing.category, listing.apartment_variant, listing.restaurant_variant, listing.simple_property_type)}
           </Badge>
           {isCarRental && (
             <Badge
