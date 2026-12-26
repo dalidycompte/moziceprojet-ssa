@@ -44,7 +44,7 @@ async function selectOne(table, columns, filters) {
 }
 
 async function assertPublicListing(expected, message) {
-  let query = publicClient.from('public_listings').select('id, image_url').eq('id', listingId).limit(1);
+  const query = publicClient.from('public_listings').select('id, image_url').eq('id', listingId).limit(1);
   const rows = await must(`select public_listings (${message})`, query);
   const row = rows?.[0] ?? null;
   if (expected) {
