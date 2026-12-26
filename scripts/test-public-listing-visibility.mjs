@@ -4,16 +4,20 @@ import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const publicKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
-if (!supabaseUrl || !serviceRoleKey) {
+if (!supabaseUrl || !serviceRoleKey || !publicKey) {
   console.error(
-    'Variables requises : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY. ' +
-      'Le test utilise une clé service uniquement pour créer puis supprimer ses données temporaires.',
+    'Variables requises : SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY et SUPABASE_ANON_KEY (ou SUPABASE_PUBLISHABLE_KEY). ' +
+    'Le test utilise une clé service uniquement pour créer puis supprimer ses données temporaires.',
   );
   process.exit(2);
 }
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const publicClient = createClient(supabaseUrl, publicKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
@@ -40,7 +44,9 @@ async function selectOne(table, columns, filters) {
 }
 
 async function assertPublicListing(expected, message) {
-  const row = await selectOne('public_listings', 'id, image_url', { id: listingId });
+  let query = publicClient.from('public_listings').select('id, image_url').eq('id', listingId).limit(1);
+  const rows = await must(`select public_listings (${message})`, query);
+  const row = rows?.[0] ?? null;
   if (expected) {
     assert.ok(row, `${message}: l’annonce devrait être visible`);
     assert.equal(row.image_url, imageUrl, `${message}: la première photo devrait être exposée`);
