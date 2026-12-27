@@ -6,16 +6,15 @@ name: Générer l'APK Android (automatique)
 # du site via Supabase (platform_settings.app_download_url).
 #
 # Sécurité :
-# - Aucun secret Supabase n'est requis : l'upload vers le Storage public
-#   `app-releases` utilise la clé publishable (publique, protégée par RLS
-#   en lecture) avec une politique dédiée « CI build » limitée au seul
-#   objet `mozice/latest.apk`.
-# - La clé de signature de distribution interne est restaurée depuis le
-#   secret optionnel `ANDROID_KEYSTORE_BASE64` s'il est défini ; sinon
-#   une clé de débogage standard est générée pour le build.
-#   Pour des mises à jour sans désinstallation, renseignez ce secret
-#   (Settings > Secrets and variables > Actions) avec le même keystore
-#   que celui utilisé pour l'APK déjà distribué.
+# - Aucun secret Supabase n'est requis : la mise à jour du bouton de
+#   téléchargement utilise la clé publishable (publique, protégée par RLS)
+#   avec la politique dédiée « CI update app download settings ».
+# - L'APK et l'AAB sont signés avec la clé Play Store du projet
+#   (secret GitHub ANDROID_KEYSTORE_BASE64 + mot de passe + alias).
+#   C'est la même clé que celle utilisée pour le Play Store : les
+#   utilisateurs peuvent mettre à jour l'application sans la désinstaller.
+#   Si le secret est absent, le workflow échoue au lieu de signer avec
+#   une clé de débogage incompatible.
 
 on:
   push:
@@ -62,7 +61,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK platform 35 and build-tools
+      - name: Install Android SDK platform 36 and build-tools
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -78,9 +77,9 @@ jobs:
             cp -r /tmp/cmdline-extract/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
           fi
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install JS dependencies
@@ -94,8 +93,8 @@ jobs:
           python3 - << 'PY'
           from pathlib import Path
           text = Path('dist/index.html').read_text()
-          assert 'src="/assets/' in text, 'Bundle Android incorrect : chemin /mozice/ détecté'
-          assert '/mozice/assets/' not in text, 'Bundle Android incorrect : chemin /mozice/ détecté'
+          assert 'src="/assets/' in text, 'Bundle Android incorrect : chemin /moziceprojet-ssa/ détecté'
+          assert '/moziceprojet-ssa/assets/' not in text, 'Bundle Android incorrect : chemin /moziceprojet-ssa/ détecté'
           print('OK : bundle Android en /assets/')
           PY
 
@@ -115,49 +114,61 @@ jobs:
           NEW_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}"
           echo "version_name=$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$NEW_CODE" >> "$GITHUB_OUTPUT"
-          echo "tag=android-${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=android-${NEW_VERSION}"
           echo "Version : $CURRENT (code $CODE) -> $NEW_VERSION (code $NEW_CODE)"
 
       - name: Appliquer la nouvelle version
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ steps.version.outputs.version_code }}/; s/versionName \"[^\"]+\"/versionName \"${{ steps.version.outputs.version_name }}\"/" android/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ steps.version.outputs.version_code }}/; s/versionName \"[^\"]+\"\"/versionName \"${{ steps.version.outputs.version_name }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
 
-      - name: Build APK release (Gradle)
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Aligner et signer l'APK
+      - name: Restaurer la clé de signature Play Store
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          BT="$ANDROID_HOME/build-tools/35.0.0"
-          mkdir -p dist-apk "$HOME/.android"
-          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk dist-apk/Mozice-aligned.apk
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/.android/distribution.keystore"
-            KS="$HOME/.android/distribution.keystore"
-            PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
-            ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
-            if [ -z "$PASS" ]; then PASS="android"; fi
-            if [ -z "$ALIAS" ]; then ALIAS="androiddebugkey"; fi
-            echo "Signature avec le keystore de distribution (secret GitHub)."
-          else
-            if [ ! -f "$HOME/.android/debug.keystore" ]; then
-              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-            fi
-            KS="$HOME/.android/debug.keystore"
-            PASS="android"
-            ALIAS="androiddebugkey"
-            echo "Signature avec la clé de débogage standard (secret ANDROID_KEYSTORE_BASE64 non défini)."
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error title=Secret manquant::Le secret ANDROID_KEYSTORE_BASE64 est requis pour signer avec la clé Play Store existante."
+            exit 1
           fi
-          "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --ks-key-alias "$ALIAS" --out "dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk" dist-apk/Mozice-aligned.apk
-          rm -f dist-apk/Mozice-aligned.apk
-          "$BT/apksigner" verify dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk && echo "Signature APK vérifiée."
+          mkdir -p "$HOME/.android"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/mozice-upload.keystore"
+          chmod 600 "$HOME/.android/mozice-upload.keystore"
+          echo "MOZICE_KEYSTORE_FILE=$HOME/.android/mozice-upload.keystore" >> "$GITHUB_ENV"
+          echo "MOZICE_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MOZICE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-mozice-upload}" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "MOZICE_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "MOZICE_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          fi
+          echo "Clé Play Store restaurée depuis les secrets GitHub."
+
+      - name: Build APK et AAB release (Gradle, signés Play Store)
+        working-directory: android
+        run: |
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/ app/build/outputs/bundle/release/
+
+      - name: Vérifier la signature et préparer les fichiers
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p dist-apk "$HOME/.android"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist-apk/Mozice-${{ steps.version.outputs.version_name }}-playstore.aab"
+          "$BT/apksigner" verify --verbose "dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk"
+          echo "Signature APK vérifiée (clé Play Store)."
+          "$BT/apksigner" verify --print-certs "dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk" | grep -E "SHA-256|Signer" || true
+          ls -lh dist-apk/
 
       - name: Publier la Release GitHub
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           APK="dist-apk/Mozice-${{ steps.version.outputs.version_name }}.apk"
+          AAB="dist-apk/Mozice-${{ steps.version.outputs.version_name }}-playstore.aab"
           TAG="${{ steps.version.outputs.tag }}"
           cat > /tmp/release-notes.md << EOF
           ## Mozice Android ${{ steps.version.outputs.version_name }} (généré automatiquement)
@@ -167,14 +178,15 @@ jobs:
 
           - Application : \`com.kianaprojet.mozice\`
           - Version : ${{ steps.version.outputs.version_name }} (versionCode ${{ steps.version.outputs.version_code }})
-          - Compatibilité : Android 10 (API 29) jusqu'à la dernière version — minSdkVersion 23, targetSdkVersion 35
+          - Compatibilité : Android 10 (API 29) jusqu'à la dernière version — minSdkVersion 23, targetSdkVersion 36
+          - Signature : clé Play Store existante (même empreinte SHA-256)
           - Backend : Supabase \`mozice\`
           EOF
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --repo "${{ github.repository }}" --clobber
+            gh release upload "$TAG" "$APK" "$AAB" --repo "${{ github.repository }}" --clobber
             gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
           else
-            gh release create "$TAG" "$APK" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Mozice Android ${{ steps.version.outputs.version_name }}" --notes-file /tmp/release-notes.md
+            gh release create "$TAG" "$APK" "$AAB" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Mozice Android ${{ steps.version.outputs.version_name }}" --notes-file /tmp/release-notes.md
           fi
           echo "Release publiée : https://github.com/${{ github.repository }}/releases/tag/${TAG}"
 

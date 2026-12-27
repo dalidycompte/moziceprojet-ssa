@@ -39,3 +39,17 @@ history/*.json
 
 # APK build output
 dist-apk/
+
+# Play Store build output
+dist-playstore/
+
+# Clés de signature Android (ne jamais committer)
+*.keystore
+*.jks
+*keystore-password*.txt
+mozice-signatures/
+mozice-signatures-protegees.zip
+mozice-signatures.zip
+
+# Fichiers locaux Android
+android/local.properties
