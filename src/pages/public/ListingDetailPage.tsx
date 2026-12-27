@@ -846,20 +846,37 @@ export default function ListingDetailPage() {
                 Aucun avis pour le moment. Soyez le premier à partager votre expérience.
               </p>
             ) : (
-              <ul className="mt-4 divide-y divide-border">
-                {listing.reviews.map((review) => (
-                  <li key={review.id} className="py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="min-w-0 truncate text-sm font-semibold">{review.author_name}</p>
-                      <span className="shrink-0 text-xs text-muted-foreground">{formatDate(review.created_at)}</span>
-                    </div>
-                    <Stars value={review.rating} className="mt-1" />
-                    {review.comment && (
-                      <p className="mt-1.5 text-sm text-pretty text-muted-foreground">{review.comment}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <>
+                {/* Zone compacte : 3 avis visibles, les autres se consultent
+                    en faisant glisser le doigt vers le haut (scroll vertical).
+                    Tous les avis restent affichés, aucun n'est supprimé. */}
+                <div
+                  className="mt-3 max-h-[13.5rem] overflow-y-auto overscroll-contain scroll-smooth pr-1 [-webkit-overflow-scrolling:touch]"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Liste des avis clients, faites défiler pour voir les autres avis"
+                >
+                  <ul className="divide-y divide-border">
+                    {listing.reviews.map((review) => (
+                      <li key={review.id} className="py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="min-w-0 truncate text-sm font-semibold">{review.author_name}</p>
+                          <span className="shrink-0 text-xs text-muted-foreground">{formatDate(review.created_at)}</span>
+                        </div>
+                        <Stars value={review.rating} className="mt-0.5" />
+                        {review.comment && (
+                          <p className="mt-0.5 line-clamp-3 text-sm text-pretty text-muted-foreground">{review.comment}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {listing.reviews.length > 3 && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Faites glisser vers le haut pour voir les {listing.reviews.length - 3} autres avis.
+                  </p>
+                )}
+              </>
             )}
 
             <Separator className="my-4" />

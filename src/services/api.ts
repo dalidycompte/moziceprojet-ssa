@@ -239,8 +239,27 @@ export async function fetchListingDetail(id: string): Promise<ListingDetail | nu
 }
 
 export async function trackListingEvent(listingId: string, eventType: ListingEventType): Promise<void> {
+  // Anti-double comptage côté client (visiteurs anonymes) : le même
+  // événement sur la même annonce n'est envoyé qu'une fois par fenêtre
+  // de session. La base applique la même règle côté serveur pour les
+  // utilisateurs connectés (fenêtre de 30 secondes). Le rechargement
+  // de la page ou un double clic ne comptent donc jamais deux fois.
+  const dedupKey = `mozice-track-${listingId}-${eventType}`;
+  try {
+    if (window.sessionStorage.getItem(dedupKey)) return;
+    window.sessionStorage.setItem(dedupKey, '1');
+  } catch {
+    /* stockage de session indisponible : on laisse le serveur dédupliquer */
+  }
   const { error } = await supabase.rpc('track_listing_event', { p_listing_id: listingId, p_event_type: eventType });
-  if (error) console.error('track_listing_event failed', error.message);
+  if (error) {
+    console.error('track_listing_event failed', error.message);
+    try {
+      window.sessionStorage.removeItem(dedupKey);
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 export async function createReview(input: {

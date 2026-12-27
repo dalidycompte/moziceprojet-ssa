@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { listingCategoryLabel, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
 import { formatCurrency, primaryPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { trackListingEvent } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
 interface ListingCardProps {
@@ -15,6 +16,12 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, isFavorite, onToggleFavorite, className }: ListingCardProps) {
+  // Chaque clic d'un visiteur sur cette annonce (depuis l'accueil, la
+  // recherche, les favoris ou la page d'un établissement) est enregistré
+  // une seule fois côté serveur, avec sa date et son heure, puis diffusé
+  // en temps réel aux tableaux de bord du propriétaire et de l'admin.
+  const trackClick = () => void trackListingEvent(listing.id, 'listing_view');
+
   const isCarRental = listing.category === 'car_rental';
   const rentalPrice = isCarRental
     ? listing.price_day
@@ -49,7 +56,7 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
       )}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-        <Link to={`/listing/${listing.id}`} className="block h-full w-full">
+        <Link to={`/listing/${listing.id}`} onClick={trackClick} className="block h-full w-full">
           {listing.image_url ? (
             <img
               src={listing.image_url}
@@ -96,7 +103,7 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
 
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="flex items-start gap-1.5">
-          <Link to={`/listing/${listing.id}`} className="min-w-0 flex-1">
+          <Link to={`/listing/${listing.id}`} onClick={trackClick} className="min-w-0 flex-1">
             <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-balance hover:text-primary">
               {listing.title}
             </h3>
@@ -159,7 +166,9 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
               </Badge>
             )}
             <Button asChild size="sm" variant="secondary">
-              <Link to={`/listing/${listing.id}`}>{isCarRental ? 'Louer' : 'Détails'}</Link>
+              <Link to={`/listing/${listing.id}`} onClick={trackClick}>
+                {isCarRental ? 'Louer' : 'Détails'}
+              </Link>
             </Button>
           </div>
         </div>

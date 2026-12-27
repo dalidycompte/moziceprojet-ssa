@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { CATEGORY_LABEL } from '@/lib/constants';
 import { COUNTRIES, getCountry } from '@/lib/countries';
 import { formatCompact, formatCurrency } from '@/lib/format';
@@ -13,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { fetchSiteOverview, fetchVisitorCountryStats, type SiteOverview, type VisitorCountryAnalytics } from '@/services/api';
 
 export default function AdminStatsPage() {
+  const { user } = useAuth();
   const [overview, setOverview] = useState<SiteOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +56,30 @@ export default function AdminStatsPage() {
   useEffect(() => {
     void loadGeo();
   }, [loadGeo]);
+
+  // Synchronisation temps réel : chaque clic de visiteur enregistré
+  // (vue, appel, WhatsApp) actualise immédiatement les compteurs de
+  // cette page, sans rechargement manuel.
+  const refreshAll = useCallback(() => {
+    void load();
+    void loadGeo();
+  }, [load, loadGeo]);
+  useRealtimeRefresh({
+    channelName: `admin-stats-${user?.id ?? 'anon'}`,
+    enabledFor: user?.id,
+    specs: [
+      { table: 'listing_events' },
+      { table: 'listings' },
+      { table: 'reviews' },
+      { table: 'conversations' },
+      { table: 'messages' },
+      { table: 'payments' },
+      { table: 'subscriptions' },
+      { table: 'businesses' },
+      { table: 'profiles' },
+    ],
+    onRefresh: refreshAll,
+  });
 
   const maxCategory = overview ? Math.max(...overview.byCategory.map((row) => row.count), 1) : 1;
   const countryRows = useMemo(
