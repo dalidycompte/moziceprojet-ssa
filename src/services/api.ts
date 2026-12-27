@@ -172,6 +172,29 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
   return (data ?? []).map((row) => toCard(row as unknown as RawCard));
 }
 
+export async function fetchNearbyListings(params: {
+  latitude: number;
+  longitude: number;
+  radiusKm?: number;
+  category?: AccountType;
+  countryCode?: string;
+  city?: string;
+  limit?: number;
+}): Promise<ListingCardData[]> {
+  const { data, error } = await supabase.rpc('fetch_nearby_public_listings' as never, ({
+    p_lat: params.latitude,
+    p_lng: params.longitude,
+    p_radius_km: params.radiusKm ?? 100,
+    p_category: params.category ?? null,
+    p_country_code: params.countryCode ?? null,
+    p_city: params.city ?? null,
+    p_limit: params.limit ?? 60,
+  }) as never);
+  if (error) throw error;
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((row: unknown) => toCard(row as RawCard));
+}
+
 export async function fetchHomeSections(countryCode?: string) {
   const base = () => {
     let query = supabase.from('public_listings').select(CARD_COLUMNS);

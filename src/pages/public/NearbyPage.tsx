@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency, mapsEmbedUrl, primaryPrice } from '@/lib/format';
-import { fetchCities, searchListings } from '@/services/api';
+import { fetchCities, fetchNearbyListings, searchListings } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
 type GeoStatus = 'idle' | 'locating' | 'granted' | 'denied' | 'unsupported';
@@ -118,7 +118,22 @@ export default function NearbyPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await searchListings({ limit: 60, countryCode });
+      const data = status === 'granted' && coords
+        ? await fetchNearbyListings({
+            latitude: coords.lat,
+            longitude: coords.lng,
+            radiusKm: 100,
+            category: category === 'all' ? undefined : category,
+            countryCode,
+            city: fallbackCity || undefined,
+            limit: 60,
+          })
+        : await searchListings({
+            limit: 60,
+            countryCode,
+            category: category === 'all' ? undefined : category,
+            city: fallbackCity || undefined,
+          });
       setListings(data);
     } catch (loadError) {
       setListings([]);
@@ -126,7 +141,7 @@ export default function NearbyPage() {
     } finally {
       setLoading(false);
     }
-  }, [countryCode]);
+  }, [category, coords, countryCode, fallbackCity, status]);
 
   useEffect(() => {
     void loadListings();
