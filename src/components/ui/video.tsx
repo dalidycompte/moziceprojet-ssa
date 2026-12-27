@@ -72,6 +72,8 @@ export default function Video({
                     <TimeDivider key="time-divider" />
                     <DurationDisplay key="duration-display" />
                     <ProgressControl key="progress-control" />
+                    {/* ControlBar transmet player/actions aux enfants; absent du typage externe */}
+                    {/* @ts-expect-error actions est injecté par Player/ControlBar au rendu */}
                     <FullscreenToggle key="fullscreen-toggle" />
                 </ControlBar>
                 <BigPlayButton position="center" />

@@ -48,7 +48,7 @@ export function BrandLockup({
   return (
     <span className={cn('flex items-center gap-2.5', className)}>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white p-1">
-        <BrandMark className="h-full w-full" />
+        <BrandMark className={cn('h-full w-full', markClassName)} />
       </span>
       <span className={cn('font-heading text-sm font-extrabold leading-tight', labelClassName)}>{label}</span>
     </span>
