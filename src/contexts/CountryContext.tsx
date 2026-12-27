@@ -1,5 +1,4 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/db/supabase';
 import { COUNTRIES, type CountryOption, DEFAULT_COUNTRY_CODE, getCountry } from '@/lib/countries';
 
@@ -49,9 +48,8 @@ export async function detectCountryByIp(): Promise<string> {
 }
 
 export function CountryProvider({ children }: { children: ReactNode }) {
-  const { user, profile } = useAuth();
   const [choice, setChoice] = useState<CountryChoice | null>(() => readChoice());
-  const [countryCode, setCountryCodeState] = useState(() => readChoice()?.code ?? profile?.country_code ?? DEFAULT_COUNTRY_CODE);
+  const [countryCode, setCountryCodeState] = useState(() => readChoice()?.code ?? DEFAULT_COUNTRY_CODE);
   const [countryLoading, setCountryLoading] = useState(true);
 
   useEffect(() => {
@@ -79,19 +77,10 @@ export function CountryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (profile?.country_code && !choice?.manual && profile.country_code !== countryCode) {
-      setCountryCodeState(profile.country_code);
-      const next = { code: profile.country_code, manual: false, savedAt: Date.now() };
-      writeChoice(next);
-      setChoice(next);
-    }
-  }, [profile?.country_code, choice?.manual, countryCode]);
-
-  useEffect(() => {
     if (countryLoading || !countryCode) return;
     void supabase.rpc('record_visitor_country', { p_country_code: countryCode, p_visitor_id: visitorId() })
       .then(({ error }) => { if (error) console.warn('Statistique de fréquentation non enregistrée', error.message); });
-  }, [countryCode, countryLoading, user?.id]);
+  }, [countryCode, countryLoading]);
 
   const setCountryCode = useCallback((code: string) => {
     const nextCode = code.toUpperCase();

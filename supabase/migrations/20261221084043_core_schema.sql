@@ -482,8 +482,7 @@ CREATE POLICY "Users update own profile" ON public.profiles
     AND is_suspended IS NOT DISTINCT FROM public.get_user_suspended(auth.uid())
   );
 
-CREATE VIEW public.public_profiles AS
-  SELECT id, username, first_name, last_name, avatar_url, city FROM public.profiles;
+-- Ancienne vue public_profiles supprimee : voir 20261227120000_public_profile_and_listing_country_hardening.sql (projection RLS).
 
 -- businesses
 CREATE POLICY "Public reads visible businesses" ON public.businesses

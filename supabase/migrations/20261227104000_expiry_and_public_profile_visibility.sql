@@ -25,23 +25,6 @@ GRANT EXECUTE ON FUNCTION public.refresh_subscription_statuses() TO authenticate
 -- business profile or an approved review on a currently public listing.
 -- The SECURITY DEFINER view is intentionally retained for public joins, but
 -- filtered here so it cannot enumerate unrelated/expired/suspended accounts.
-CREATE OR REPLACE VIEW public.public_profiles
-WITH (security_barrier = true)
-AS
-SELECT p.id, p.username, p.first_name, p.last_name, p.avatar_url, p.city
-FROM public.profiles AS p
-WHERE EXISTS (
-  SELECT 1
-  FROM public.businesses AS b
-  WHERE b.owner_id = p.id
-    AND public.business_is_visible(b.id)
-)
-OR EXISTS (
-  SELECT 1
-  FROM public.reviews AS r
-  WHERE r.author_id = p.id
-    AND r.is_approved
-    AND public.listing_is_public(r.listing_id)
-);
+-- Ancienne vue public_profiles supprimee : voir 20261227120000_public_profile_and_listing_country_hardening.sql (projection RLS).
 
 GRANT SELECT ON public.public_profiles TO anon, authenticated;
