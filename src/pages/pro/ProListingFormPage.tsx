@@ -553,7 +553,7 @@ export default function ProListingFormPage() {
         description: form.description.trim(),
         video_url: form.videoUrl.trim() || null,
         city: form.city.trim() || null,
-        country_code: profile?.country_code ?? 'CG',
+        ...(id ? {} : { country_code: profile?.country_code ?? 'CG' }),
         district: form.district || null,
         street: form.street.trim() || null,
         address: form.address.trim() || null,

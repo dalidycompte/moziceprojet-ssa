@@ -116,6 +116,7 @@ interface EditForm {
   lastName: string;
   phone: string;
   city: string;
+  countryCode: string;
   accountType: AccountType;
 }
 
@@ -147,6 +148,7 @@ export default function AdminUsersPage() {
     lastName: '',
     phone: '',
     city: '',
+    countryCode: 'CG',
     accountType: 'hotel',
   });
   const [saving, setSaving] = useState(false);
@@ -330,6 +332,7 @@ export default function AdminUsersPage() {
       lastName: profile.last_name ?? '',
       phone: profile.phone ?? '',
       city: profile.city ?? business?.city ?? '',
+      countryCode: profile.country_code ?? business?.country_code ?? 'CG',
       accountType: profile.account_type ?? business?.account_type ?? 'hotel',
     });
   };
@@ -343,6 +346,7 @@ export default function AdminUsersPage() {
         last_name: editForm.lastName.trim() || null,
         phone: editForm.phone.trim() || null,
         city: editForm.city.trim() || null,
+        country_code: editForm.countryCode,
         account_type: editForm.accountType,
       });
       if (user?.id) {
@@ -356,6 +360,7 @@ export default function AdminUsersPage() {
             last_name: editForm.lastName.trim(),
             phone: editForm.phone.trim(),
             city: editForm.city.trim(),
+            country_code: editForm.countryCode,
             account_type: editForm.accountType,
           },
         });
@@ -962,6 +967,23 @@ export default function AdminUsersPage() {
                 value={editForm.city}
                 onChange={(event) => setEditForm((form) => ({ ...form, city: event.target.value }))}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-country">Pays du vendeur</Label>
+              <Select
+                value={editForm.countryCode}
+                onValueChange={(value) => setEditForm((form) => ({ ...form, countryCode: value }))}
+              >
+                <SelectTrigger id="edit-country"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {COUNTRIES.map((country) => (
+                    <SelectItem key={country.code} value={country.code}>{country.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-pretty text-muted-foreground">
+                Le pays des annonces déjà publiées reste inchangé. Les prochaines annonces utiliseront ce pays.
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="edit-account-type">Type de compte</Label>

@@ -2,7 +2,6 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/db/supabase';
 import { COUNTRIES, type CountryOption, DEFAULT_COUNTRY_CODE, getCountry } from '@/lib/countries';
-import { updateProfile } from '@/services/api';
 
 const COUNTRY_STORAGE_KEY = 'mozice-country-choice-v1';
 const VISITOR_STORAGE_KEY = 'mozice-visitor-id-v1';
@@ -87,11 +86,6 @@ export function CountryProvider({ children }: { children: ReactNode }) {
       setChoice(next);
     }
   }, [profile?.country_code, choice?.manual, countryCode]);
-
-  useEffect(() => {
-    if (!user || !countryCode || profile?.country_code === countryCode) return;
-    void updateProfile(user.id, { country_code: countryCode }).catch((error) => console.warn('Pays du profil non synchronisé', error));
-  }, [user?.id, countryCode, profile?.country_code]);
 
   useEffect(() => {
     if (countryLoading || !countryCode) return;
