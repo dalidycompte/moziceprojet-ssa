@@ -13,7 +13,10 @@ const VALUES = [
 ];
 
 export default function AboutPage() {
-  const [images, setImages] = useState({ hero: GUIDE_ASSET('hospitality.jpg'), housing: GUIDE_ASSET('apartment.jpg'), local: GUIDE_ASSET('hospitality.jpg'), mobility: GUIDE_ASSET('cars.webp') });
+  // Tant que les réglages administrateur ne sont pas chargés, on n'affiche
+  // aucune image : cela évite de voir d'abord l'ancienne image par défaut,
+  // puis la nouvelle image ajoutée par l'administrateur.
+  const [images, setImages] = useState<{ hero: string; housing: string; local: string; mobility: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -25,7 +28,10 @@ export default function AboutPage() {
         local: typeof settings.about_local_image_url === 'string' && settings.about_local_image_url ? settings.about_local_image_url : GUIDE_ASSET('hospitality.jpg'),
         mobility: typeof settings.about_mobility_image_url === 'string' && settings.about_mobility_image_url ? settings.about_mobility_image_url : GUIDE_ASSET('cars.webp'),
       });
-    }).catch(() => undefined);
+    }).catch(() => {
+      if (!active) return;
+      setImages({ hero: GUIDE_ASSET('hospitality.jpg'), housing: GUIDE_ASSET('apartment.jpg'), local: GUIDE_ASSET('hospitality.jpg'), mobility: GUIDE_ASSET('cars.webp') });
+    });
     return () => { active = false; };
   }, []);
 
@@ -39,14 +45,14 @@ export default function AboutPage() {
             <p className="mt-4 text-sm leading-relaxed text-pretty text-muted-foreground md:text-base">Mozice est une plateforme de découverte et de mise en relation. Nous aidons les utilisateurs à trouver un hébergement, un restaurant ou une voiture de location, puis à contacter directement le professionnel.</p>
             <div className="mt-5 flex flex-wrap gap-2"><Button asChild><Link to="/hotels">Explorer les annonces</Link></Button><Button asChild variant="outline"><Link to="/how-it-works">Voir comment ça marche</Link></Button></div>
           </div>
-          <div className="min-h-64 bg-muted"><img src={images.hero} alt="Établissement accueillant présenté sur Mozice" className="h-full w-full object-cover" /></div>
+          <div className="min-h-64 bg-muted">{images ? <img src={images.hero} alt="Établissement accueillant présenté sur Mozice" className="h-full w-full object-cover" /> : null}</div>
         </div>
       </section>
       <section className="mt-8 grid gap-4 md:grid-cols-3">{VALUES.map(({ icon: Icon, title, description }) => <article key={title} className="rounded-xl border border-border bg-card p-5 shadow-card"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden="true" /></span><h2 className="mt-4 text-base font-semibold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{description}</p></article>)}</section>
       <section className="mt-8 grid gap-4 md:grid-cols-3">
-        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card"><img src={images.housing} alt="Appartement proposé à la location" className="h-44 w-full object-cover" /><div className="p-4"><div className="flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4 text-primary" /> Hébergements</div><p className="mt-2 text-sm text-muted-foreground">Trouvez un hôtel ou un appartement selon votre destination et vos besoins.</p></div></article>
-        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card"><img src={images.local} alt="Restaurant et services locaux" className="h-44 w-full object-cover" /><div className="p-4"><div className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 text-primary" /> Sorties et proximité</div><p className="mt-2 text-sm text-muted-foreground">Explorez les restaurants et les établissements accessibles autour de vous.</p></div></article>
-        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card"><img src={images.mobility} alt="Véhicules disponibles à la location" className="h-44 w-full object-cover" /><div className="p-4"><div className="flex items-center gap-2 font-semibold"><Car className="h-4 w-4 text-primary" /> Mobilité</div><p className="mt-2 text-sm text-muted-foreground">Comparez les véhicules de location, leurs caractéristiques et leurs conditions.</p></div></article>
+        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">{images ? <img src={images.housing} alt="Appartement proposé à la location" className="h-44 w-full object-cover" /> : <div className="h-44 w-full bg-muted" />}<div className="p-4"><div className="flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4 text-primary" /> Hébergements</div><p className="mt-2 text-sm text-muted-foreground">Trouvez un hôtel ou un appartement selon votre destination et vos besoins.</p></div></article>
+        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">{images ? <img src={images.local} alt="Restaurant et services locaux" className="h-44 w-full object-cover" /> : <div className="h-44 w-full bg-muted" />}<div className="p-4"><div className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 text-primary" /> Sorties et proximité</div><p className="mt-2 text-sm text-muted-foreground">Explorez les restaurants et les établissements accessibles autour de vous.</p></div></article>
+        <article className="overflow-hidden rounded-xl border border-border bg-card shadow-card">{images ? <img src={images.mobility} alt="Véhicules disponibles à la location" className="h-44 w-full object-cover" /> : <div className="h-44 w-full bg-muted" />}<div className="p-4"><div className="flex items-center gap-2 font-semibold"><Car className="h-4 w-4 text-primary" /> Mobilité</div><p className="mt-2 text-sm text-muted-foreground">Comparez les véhicules de location, leurs caractéristiques et leurs conditions.</p></div></article>
       </section>
       <p className="mt-6 text-center text-xs text-muted-foreground">Les visuels de cette page sont illustratifs. Les disponibilités et informations réelles sont celles publiées par chaque professionnel.</p>
     </div>
