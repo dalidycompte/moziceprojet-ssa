@@ -65,6 +65,24 @@ export const COUNTRIES: CountryOption[] = [
 export const DEFAULT_COUNTRY_CODE = 'CG';
 export const getCountry = (code: string | null | undefined) => COUNTRIES.find((country) => country.code === code) ?? COUNTRIES.find((country) => country.code === DEFAULT_COUNTRY_CODE)!;
 
+const LOCAL_CURRENCY_BY_COUNTRY: Record<string, string> = {
+  CG: 'XAF',
+  CD: 'CDF',
+  CM: 'XAF',
+  CI: 'XOF',
+  SN: 'XOF',
+  BJ: 'XOF',
+  BF: 'XOF',
+  ML: 'XOF',
+  NE: 'XOF',
+  TG: 'XOF',
+  GN: 'GNF',
+};
+
+export function getLocalCurrency(countryCode: string | null | undefined): string | null {
+  return countryCode ? LOCAL_CURRENCY_BY_COUNTRY[countryCode.toUpperCase()] ?? null : null;
+}
+
 /** Drapeau Unicode déterministe, visible sur navigateur et dans l’application mobile. */
 export function getCountryFlag(code: string): string {
   const normalized = code.trim().toUpperCase();

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { CommentsPanel } from '@/components/videos/CommentsPanel';
 import { VideoCard } from '@/components/videos/VideoCard';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { getVisitorId } from '@/lib/visitor';
 import { fetchVideoFeed, toggleVideoLike } from '@/services/api';
 import type { VideoFeedItem } from '@/types/types';
@@ -34,6 +35,7 @@ interface VideoFeedProps {
 }
 
 export function VideoFeed({ onClose, title = 'Vidéos' }: VideoFeedProps) {
+  const { countryCode } = useCountryLocation();
   const [videos, setVideos] = useState<VideoFeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,14 +48,14 @@ export function VideoFeed({ onClose, title = 'Vidéos' }: VideoFeedProps) {
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchVideoFeed(20);
+      const rows = await fetchVideoFeed(20, countryCode);
       setVideos(rows);
     } catch (loadError) {
       setError((loadError as Error).message || 'Le chargement des vidéos a échoué.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [countryCode]);
 
   useEffect(() => {
     void load();

@@ -1297,7 +1297,7 @@ export async function removeStorageImage(url: string): Promise<void> {
 const VIDEO_COLUMNS = `
   id, listing_id, business_id, owner_id, video_url, thumbnail_url, caption,
   like_count, comment_count, share_count, sort_order, created_at,
-  listings!videos_listing_id_fkey(title, category, city),
+  listings!videos_listing_id_fkey!inner(title, category, city, country_code),
   businesses!videos_business_id_fkey(name, logo_url)
 `;
 
@@ -1328,14 +1328,16 @@ function toVideoFeedItem(row: RawVideo): VideoFeedItem {
   };
 }
 
-export async function fetchVideoFeed(limit = 12): Promise<VideoFeedItem[]> {
-  const { data, error } = await supabase
+export async function fetchVideoFeed(limit = 12, countryCode?: string): Promise<VideoFeedItem[]> {
+  let query = supabase
     .from('videos')
     .select(VIDEO_COLUMNS)
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false })
     .limit(limit);
+  if (countryCode) query = query.eq('listings.country_code', countryCode);
+  const { data, error } = await query;
   if (error) throw error;
   return (data ?? []).map((row) => toVideoFeedItem(row as unknown as RawVideo));
 }

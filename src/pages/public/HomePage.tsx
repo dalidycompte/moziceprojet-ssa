@@ -153,7 +153,7 @@ export default function HomePage() {
         const [home, categoryCounts, feed] = await Promise.all([
           fetchHomeSections(countryCode),
           fetchCategoryCounts(countryCode),
-          fetchVideoFeed(6).catch(() => [] as VideoFeedItem[]),
+          fetchVideoFeed(6, countryCode).catch(() => [] as VideoFeedItem[]),
         ]);
         setSections(home);
         setCounts(categoryCounts);

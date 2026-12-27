@@ -37,6 +37,7 @@ import {
 } from '@/lib/constants';
 import { generateListingDescription } from '@/lib/description-generator';
 import { cn } from '@/lib/utils';
+import { getLocalCurrency } from '@/lib/countries';
 import {
   createDish,
   createListing,
@@ -384,6 +385,7 @@ export default function ProListingFormPage() {
           latitude: biz?.latitude === null || biz?.latitude === undefined ? '' : String(biz.latitude),
           longitude: biz?.longitude === null || biz?.longitude === undefined ? '' : String(biz.longitude),
           openingHours: biz?.opening_hours ?? '',
+          currency: getLocalCurrency(profile?.country_code ?? biz?.country_code ?? 'CG') ?? 'XAF',
         });
         }
       }
@@ -1060,6 +1062,8 @@ export default function ProListingFormPage() {
                   <SelectContent>
                     <SelectItem value="XOF">XOF</SelectItem>
                     <SelectItem value="XAF">XAF</SelectItem>
+                    <SelectItem value="CDF">CDF</SelectItem>
+                    <SelectItem value="GNF">GNF</SelectItem>
                     <SelectItem value="EUR">EUR</SelectItem>
                     <SelectItem value="USD">USD</SelectItem>
                   </SelectContent>

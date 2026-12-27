@@ -2,6 +2,7 @@ import { ChevronRight, ImageOff, Loader2, LocateFixed, MapPin, MapPinOff, Star }
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/common/EmptyState';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -67,6 +68,7 @@ function ResultRow({ listing }: { listing: ListingCardData }) {
 }
 
 export default function NearbyPage() {
+  const { countryCode } = useCountryLocation();
   const [status, setStatus] = useState<GeoStatus>('idle');
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [listings, setListings] = useState<ListingCardData[]>([]);
@@ -102,7 +104,7 @@ export default function NearbyPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await searchListings({ limit: 60 });
+      const data = await searchListings({ limit: 60, countryCode });
       setListings(data);
     } catch (loadError) {
       setListings([]);
@@ -110,7 +112,7 @@ export default function NearbyPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [countryCode]);
 
   useEffect(() => {
     void loadListings();
@@ -118,7 +120,7 @@ export default function NearbyPage() {
 
   useEffect(() => {
     let active = true;
-    fetchCities()
+    fetchCities(countryCode)
       .then((rows) => {
         if (active) setCities(rows.map((row) => ({ id: row.id, name: row.name })));
       })
@@ -128,7 +130,7 @@ export default function NearbyPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [countryCode]);
 
   const visibleListings = useMemo(
     () => (fallbackCity ? listings.filter((listing) => listing.city === fallbackCity) : listings),
