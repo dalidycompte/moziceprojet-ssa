@@ -1,4 +1,5 @@
 import { getCountryTimeZone } from '@/lib/countries';
+import { getServerNow } from '@/lib/server-time';
 
 export function formatCurrency(amount: number | null | undefined, currency = 'XAF'): string {
   if (amount === null || amount === undefined) return '—';
@@ -73,7 +74,7 @@ export function formatSubscriptionEnd(
 
 export function formatRelative(value: string | null | undefined): string {
   if (!value) return '—';
-  const diff = Date.now() - new Date(value).getTime();
+  const diff = getServerNow() - new Date(value).getTime();
   const minutes = Math.round(diff / 60000);
   if (minutes < 1) return "à l'instant";
   if (minutes < 60) return `il y a ${minutes} min`;
@@ -86,7 +87,7 @@ export function formatRelative(value: string | null | undefined): string {
 
 export function daysLeft(value: string | null | undefined): number {
   if (!value) return 0;
-  return Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86400000));
+  return Math.max(0, Math.ceil((new Date(value).getTime() - getServerNow()) / 86400000));
 }
 
 export function initials(first?: string | null, last?: string | null): string {

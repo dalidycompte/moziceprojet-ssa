@@ -14,11 +14,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatCard } from '@/components/common/StatCard';
+import { DashboardCalendar } from '@/components/dashboard/DashboardCalendar';
+import { DashboardClock } from '@/components/dashboard/DashboardClock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { LISTING_STATUS_CLASS, LISTING_STATUS_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@/lib/constants';
 import { getCountry } from '@/lib/countries';
 import { daysLeft, formatCurrency, formatRelative, formatSubscriptionEnd, primaryPrice } from '@/lib/format';
@@ -206,6 +209,28 @@ export default function ProOverviewPage() {
     void load();
   }, [load]);
 
+  // Synchronisation temps réel limitée aux lignes de ce professionnel
+  // (ses annonces, son abonnement, ses paiements, ses notifications,
+  // ses conversations et son activité) : les statistiques et l'écran
+  // se mettent à jour automatiquement, sans rechargement manuel.
+  const refresh = useCallback(() => load(), [load]);
+  useRealtimeRefresh({
+    channelName: `pro-overview-${user?.id ?? 'anon'}`,
+    enabledFor: user?.id,
+    specs: user
+      ? [
+          { table: 'listings', filter: `owner_id=eq.${user.id}` },
+          { table: 'subscriptions', filter: `owner_id=eq.${user.id}` },
+          { table: 'payments', filter: `owner_id=eq.${user.id}` },
+          { table: 'notifications', filter: `user_id=eq.${user.id}` },
+          { table: 'conversations', filter: `owner_id=eq.${user.id}` },
+          ...(business?.id ? [{ table: 'listing_events', filter: `business_id=eq.${business.id}` }] : []),
+          ...(business?.id ? [{ table: 'businesses', filter: `id=eq.${business.id}` }] : []),
+        ]
+      : [],
+    onRefresh: refresh,
+  });
+
   const unreadCount = useMemo(() => notifications.filter((row) => !row.is_read).length, [notifications]);
 
   const lastMessageByConversation = useMemo(() => {
@@ -296,6 +321,11 @@ export default function ProOverviewPage() {
       ) : (
         <>
           <SubscriptionBanner subscription={subscription} countryCode={business?.country_code ?? profile?.country_code} />
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <DashboardClock countryCode={business?.country_code ?? profile?.country_code} className="lg:col-span-2" />
+            <DashboardCalendar countryCode={business?.country_code ?? profile?.country_code} />
+          </div>
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard

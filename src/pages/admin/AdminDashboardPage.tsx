@@ -34,6 +34,8 @@ import {
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatCard } from '@/components/common/StatCard';
+import { DashboardCalendar } from '@/components/dashboard/DashboardCalendar';
+import { DashboardClock } from '@/components/dashboard/DashboardClock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -49,9 +51,12 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { supabase } from '@/db/supabase';
+import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { CATEGORY_LABEL } from '@/lib/constants';
 import { formatCompact, formatCurrency, formatDate, formatDateTime } from '@/lib/format';
+import { getServerNow } from '@/lib/server-time';
 import { logAdminAction } from '@/services/api';
 import type { Json } from '@/types/database.types';
 import type { AccountType, Payment, Subscription } from '@/types/types';
@@ -109,6 +114,7 @@ const SERVICE_COLORS = [
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
+  const { countryCode } = useCountryLocation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [businesses, setBusinesses] = useState<BusinessRow[]>([]);
@@ -187,8 +193,26 @@ export default function AdminDashboardPage() {
     void load();
   }, [load]);
 
+  // Synchronisation temps réel : toute modification (annonce, abonnement,
+  // paiement, compte, notification…) recharge les statistiques réelles
+  // affichées, sans rechargement manuel de la page.
+  const refresh = useCallback(() => load(), [load]);
+  useRealtimeRefresh({
+    channelName: `admin-dashboard-${user?.id ?? 'anon'}`,
+    enabledFor: user?.id,
+    specs: [
+      { table: 'listings' },
+      { table: 'subscriptions' },
+      { table: 'payments' },
+      { table: 'businesses' },
+      { table: 'profiles' },
+      { table: 'notifications' },
+    ],
+    onRefresh: refresh,
+  });
+
   const stats = useMemo(() => {
-    const now = Date.now();
+    const now = getServerNow();
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
     const yearStart = new Date(new Date().getFullYear(), 0, 1).getTime();
     const weekAhead = now + 7 * 86400000;
@@ -397,6 +421,11 @@ export default function AdminDashboardPage() {
         <StatCard label="Appartements" value={stats.apartments} hint="Fiches professionnelles" icon={Home} />
         <StatCard label="Restaurants" value={stats.restaurants} hint="Fiches professionnelles" icon={UtensilsCrossed} />
         <StatCard label="Agences de location" value={stats.carRentals} hint="Fiches professionnelles" icon={Car} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <DashboardClock countryCode={countryCode} className="lg:col-span-2" />
+        <DashboardCalendar countryCode={countryCode} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">

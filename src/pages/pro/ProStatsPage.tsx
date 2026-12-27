@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
 import { cn } from '@/lib/utils';
 import { fetchBusinessStatsRange, fetchMyBusiness, type ProStatsRange } from '@/services/api';
 
@@ -68,6 +69,23 @@ export default function ProStatsPage() {
   useEffect(() => {
     void load(range);
   }, [load, range]);
+
+  // Les statistiques se rafraîchissent automatiquement dès qu'un événement
+  // (vue, clic, message, avis) ou une annonce de ce professionnel change.
+  const refreshStats = useCallback(() => load(range), [load, range]);
+  useRealtimeRefresh({
+    channelName: `pro-stats-${user?.id ?? 'anon'}`,
+    enabledFor: user?.id,
+    specs: user
+      ? [
+          { table: 'listing_events' },
+          { table: 'listings', filter: `owner_id=eq.${user.id}` },
+          { table: 'conversations', filter: `owner_id=eq.${user.id}` },
+          { table: 'reviews' },
+        ]
+      : [],
+    onRefresh: refreshStats,
+  });
 
   const chartData = useMemo(
     () =>
