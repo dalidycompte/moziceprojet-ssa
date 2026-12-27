@@ -3,28 +3,29 @@ import { useMemo } from 'react';
 import { CountryFlag } from '@/components/common/CountryFlag';
 import { Card, CardContent } from '@/components/ui/card';
 import { useNow } from '@/hooks/use-now';
-import { getCountry, getCountryTimeZone } from '@/lib/countries';
+import { getCountry } from '@/lib/countries';
+import { getDisplayTimeZone, getDisplayTimeZoneLabel } from '@/lib/device-timezone';
 import { cn } from '@/lib/utils';
 
 /**
  * Horloge permanente des tableaux de bord : date et heure courantes,
  * mises à jour chaque seconde à partir de l'heure du serveur, affichées
- * dans le fuseau horaire du pays de l'utilisateur (détecté automatiquement
- * ou choisi dans son profil), avec le drapeau et le libellé du fuseau.
+ * dans le fuseau horaire de l'appareil de l'utilisateur (téléphone,
+ * tablette ou ordinateur), avec repli sur le fuseau du pays. Le drapeau
+ * et le nom du pays restent affichés pour situer l'utilisateur.
  */
 export function DashboardClock({
   countryCode,
   className,
 }: {
-  /** Pays prioritaire (profil professionnel) ; sinon pays détecté dans l'app. */
+  /** Pays de repli si le fuseau de l'appareil est indisponible (profil, sinon pays détecté). */
   countryCode?: string | null;
   className?: string;
 }) {
   const now = useNow(1_000);
   const country = getCountry(countryCode);
-  const timeZone =
-    getCountryTimeZone(countryCode) ??
-    (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
+  const timeZone = getDisplayTimeZone(countryCode);
+  const timeZoneLabel = getDisplayTimeZoneLabel(countryCode);
 
   const { dateLabel, timeLabel, secondsLabel } = useMemo(() => {
     const date = new Date(now);
@@ -74,7 +75,7 @@ export function DashboardClock({
             <span>{country.name}</span>
             <span aria-hidden="true">·</span>
             <Globe2 className="h-3.5 w-3.5" />
-            <span>Heure locale ({timeZone.replace(/_/g, ' ')})</span>
+            <span className="capitalize-first">{timeZoneLabel}</span>
             <span aria-hidden="true">·</span>
             <span className="text-primary">Heure synchronisée avec le serveur</span>
           </p>

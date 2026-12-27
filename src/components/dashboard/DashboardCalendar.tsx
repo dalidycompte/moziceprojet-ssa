@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useNow } from '@/hooks/use-now';
-import { getCountryTimeZone } from '@/lib/countries';
+import { getDisplayTimeZone, getDisplayTimeZoneLabel } from '@/lib/device-timezone';
 import { cn } from '@/lib/utils';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -31,7 +31,8 @@ function partsInTimeZone(instant: number, timeZone: string): { year: number; mon
 /**
  * Calendrier professionnel des tableaux de bord : navigation par mois et
  * par année, bouton « Aujourd'hui », jour courant mis en évidence.
- * Les jours sont calculés dans le fuseau du pays de l'utilisateur afin que
+ * Les jours sont calculés dans le fuseau horaire de l'appareil de
+ * l'utilisateur (téléphone, tablette ou ordinateur) afin que
  * « aujourd'hui » corresponde à sa date locale, même en voyage.
  */
 export function DashboardCalendar({
@@ -42,9 +43,8 @@ export function DashboardCalendar({
   className?: string;
 }) {
   const now = useNow(30_000);
-  const timeZone =
-    getCountryTimeZone(countryCode) ??
-    (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
+  const timeZone = getDisplayTimeZone(countryCode);
+  const timeZoneLabel = getDisplayTimeZoneLabel(countryCode);
 
   const today = useMemo(() => partsInTimeZone(now, timeZone), [now, timeZone]);
   const [cursor, setCursor] = useState(() => {
@@ -96,7 +96,7 @@ export function DashboardCalendar({
     <Card className={cn('min-w-0 border-border shadow-card', className)}>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">Calendrier</CardTitle>
-        <p className="text-xs text-muted-foreground">Date du jour : votre fuseau local ({timeZone.replace(/_/g, ' ')})</p>
+        <p className="text-xs text-muted-foreground">Date du jour selon l'{timeZoneLabel}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between gap-2">
