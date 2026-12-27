@@ -1,10 +1,11 @@
+import { Capacitor } from '@capacitor/core';
 import {
   Building2,
   Car,
   ChevronDown,
+  CircleHelp,
   Clapperboard,
   Download,
-  CircleHelp,
   Heart,
   Home,
   Info,
@@ -19,10 +20,10 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { CountryFlag } from '@/components/common/CountryFlag';
 import { MobileBottomNav } from '@/components/layouts/MobileBottomNav';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCountryLocation } from '@/contexts/CountryContext';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { fetchPlatformSettings } from '@/services/api';
@@ -67,6 +69,7 @@ function useTheme() {
 
 export function PublicLayout() {
   const { user, profile, signOut, isAdmin, isPro } = useAuth();
+  const { country } = useCountryLocation();
   const [open, setOpen] = useState(false);
   const { dark, toggle } = useTheme();
   const location = useLocation();
@@ -146,6 +149,16 @@ export function PublicLayout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            {/* Pays du visiteur : drapeau en image, visible sur desktop, tablette et mobile */}
+            <Link
+              to="/"
+              className="mr-1 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label={`Pays affiché : ${country.name}. Modifier le pays`}
+              title={`${country.name} — cliquez pour changer de pays`}
+            >
+              <CountryFlag code={country.code} name={country.name} className="h-[18px] w-7" />
+              <span className="hidden max-w-28 truncate sm:inline">{country.name}</span>
+            </Link>
             <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème" aria-pressed={dark} className="hidden md:inline-flex">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
@@ -212,6 +225,10 @@ export function PublicLayout() {
               <SheetContent side="right" className="w-72 bg-card p-0">
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <div className="flex flex-col gap-0.5 p-3 pt-10">
+                  <div className="mb-2 flex items-center gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-xs font-medium" aria-label={`Pays affiché : ${country.name}`}>
+                    <CountryFlag code={country.code} name={country.name} className="h-[18px] w-7" />
+                    <span className="truncate">{country.name}</span>
+                  </div>
                   {NAV_ITEMS.map((item) => (
                     <NavLink
                       key={item.path}

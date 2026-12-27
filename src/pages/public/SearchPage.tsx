@@ -2,8 +2,8 @@ import { Loader2, RotateCcw, SearchX, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { EmptyState } from '@/components/common/EmptyState';
 import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListingCard } from '@/components/public/ListingCard';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -386,7 +386,7 @@ export default function SearchPage({ category }: SearchPageProps) {
         <div className="mt-3 max-w-xs">
           <Label htmlFor="search-country" className="mb-1.5 block text-xs font-medium text-muted-foreground">Pays à rechercher</Label>
           <Select value={countryCode} onValueChange={(value) => { setCountryCode(value); setParam('country', value); setParam('city', ''); setParam('district', ''); }}>
-            <SelectTrigger id="search-country" className="min-h-11"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="search-country" className="min-h-11"><SelectValue><CountryOptionLabel code={countryCode} name={country.name} /></SelectValue></SelectTrigger>
             <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} /></SelectItem>)}</SelectContent>
           </Select>
         </div>

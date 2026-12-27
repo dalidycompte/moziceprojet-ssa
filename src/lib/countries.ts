@@ -85,11 +85,17 @@ export function getLocalCurrency(countryCode: string | null | undefined): string
   return countryCode ? LOCAL_CURRENCY_BY_COUNTRY[countryCode.toUpperCase()] ?? null : null;
 }
 
-/** Drapeau Unicode déterministe, visible sur navigateur et dans l’application mobile. */
-export function getCountryFlag(code: string): string {
+/**
+ * Chemin de l’image du drapeau d’un pays (PNG embarqué dans public/flags).
+ * À utiliser plutôt que l’emoji Unicode : Windows et plusieurs navigateurs
+ * desktop ne composent pas les emojis régionaux et affichent les lettres du
+ * code pays au lieu du drapeau. L’image s’affiche donc partout de façon
+ * identique, y compris hors ligne dans l’application Android.
+ */
+export function getCountryFlagSrc(code: string): string | null {
   const normalized = code.trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(normalized)) return '🌍';
-  return String.fromCodePoint(...Array.from(normalized, (letter) => 127397 + letter.charCodeAt(0)));
+  if (!/^[A-Z]{2}$/.test(normalized)) return null;
+  return `${import.meta.env.BASE_URL}flags/${normalized.toLowerCase()}.png`;
 }
 
 /**

@@ -502,10 +502,11 @@ export default function RegisterPage() {
                   <Select value={form.countryCode} onValueChange={(code) => {
                     const dial = getCountry(code).dialingCode;
                     update('countryCode', code);
+                    update('city', '');
                     update('phone', `${dial} `);
                     location.setCountryCode(code);
                   }} disabled={submitting}>
-                    <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue><CountryOptionLabel code={form.countryCode} name={getCountry(form.countryCode).name} dialingCode={getCountry(form.countryCode).dialingCode} /></SelectValue></SelectTrigger>
                     <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} dialingCode={item.dialingCode} /></SelectItem>)}</SelectContent>
                   </Select>
                 </div>
