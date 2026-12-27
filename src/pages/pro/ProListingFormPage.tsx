@@ -401,6 +401,11 @@ export default function ProListingFormPage() {
   }, [load]);
 
   useEffect(() => {
+    const detectedCurrency = getLocalCurrency(profile?.country_code ?? business?.country_code ?? 'CG') ?? 'XAF';
+    setForm((current) => (current.currency === detectedCurrency ? current : { ...current, currency: detectedCurrency }));
+  }, [profile?.country_code, business?.country_code]);
+
+  useEffect(() => {
     if (!geo.position) return;
     setForm((current) => ({
       ...current,
@@ -1054,20 +1059,16 @@ export default function ProListingFormPage() {
                 </div>
               ))}
               <div className="min-w-0 space-y-2">
-                <Label>Devise</Label>
-                <Select value={form.currency} onValueChange={(value) => update('currency', value)}>
-                  <SelectTrigger>
+                <Label>Devise détectée</Label>
+                <Select value={form.currency} disabled>
+                  <SelectTrigger aria-label="Devise détectée automatiquement">
                     <SelectValue placeholder="Devise" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="XOF">XOF</SelectItem>
-                    <SelectItem value="XAF">XAF</SelectItem>
-                    <SelectItem value="CDF">CDF</SelectItem>
-                    <SelectItem value="GNF">GNF</SelectItem>
-                    <SelectItem value="EUR">EUR</SelectItem>
-                    <SelectItem value="USD">USD</SelectItem>
+                    <SelectItem value={form.currency}>{form.currency}</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground">La devise est déterminée automatiquement selon le pays associé à votre compte.</p>
               </div>
             </div>
             {errors.price ? (

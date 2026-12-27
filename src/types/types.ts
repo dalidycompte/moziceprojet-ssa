@@ -44,6 +44,8 @@ export interface ListingCardData {
   restaurant_variant: string | null;
   city: string | null;
   district: string | null;
+  latitude: number | null;
+  longitude: number | null;
   price_hour: number | null;
   price_day: number | null;
   price_night: number | null;

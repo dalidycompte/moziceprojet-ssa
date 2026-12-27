@@ -12,6 +12,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  LocateFixed,
   Mail,
   MapPin,
   Phone,
@@ -242,6 +243,7 @@ export default function RegisterPage() {
   const [trialDays, setTrialDays] = useState(7);
   const [cities, setCities] = useState<Awaited<ReturnType<typeof fetchCities>>>([]);
   const [citiesLoading, setCitiesLoading] = useState(true);
+  const [locationStatus, setLocationStatus] = useState<'checking' | 'granted' | 'denied' | 'unsupported'>('checking');
   const [pendingSetup, setPendingSetup] = useState<{
     name: string;
     accountType: AccountType;
@@ -258,6 +260,18 @@ export default function RegisterPage() {
       phone: !current.phone.trim() || /^\+\d{1,4}\s*$/.test(current.phone) ? `${location.country.dialingCode} ` : current.phone,
     }));
   }, [location.countryCode, location.country.dialingCode]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('unsupported');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      () => setLocationStatus('granted'),
+      () => setLocationStatus('denied'),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -350,6 +364,12 @@ export default function RegisterPage() {
     setErrors(stepErrors);
     if (Object.keys(stepErrors).length > 0) {
       toast.error('Vérifiez les champs signalés avant de créer votre compte.');
+      return;
+    }
+    if (locationStatus !== 'granted') {
+      const message = 'Activez la localisation de votre appareil pour créer votre compte.';
+      setSubmitError(message);
+      toast.error(message);
       return;
     }
 
@@ -499,16 +519,12 @@ export default function RegisterPage() {
 
                 <div className="space-y-1.5">
                   <FieldLabel htmlFor="reg-country" required>Pays</FieldLabel>
-                  <Select value={form.countryCode} onValueChange={(code) => {
-                    const dial = getCountry(code).dialingCode;
-                    update('countryCode', code);
-                    update('city', '');
-                    update('phone', `${dial} `);
-                    location.setCountryCode(code);
-                  }} disabled={submitting}>
-                    <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue><CountryOptionLabel code={form.countryCode} name={getCountry(form.countryCode).name} dialingCode={getCountry(form.countryCode).dialingCode} /></SelectValue></SelectTrigger>
-                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} dialingCode={item.dialingCode} /></SelectItem>)}</SelectContent>
+                  <Select value={form.countryCode} disabled={submitting}>
+                    <SelectTrigger id="reg-country" className={FIELD_CLASS} aria-label="Pays détecté automatiquement"><SelectValue><CountryOptionLabel code={form.countryCode} name={getCountry(form.countryCode).name} dialingCode={getCountry(form.countryCode).dialingCode} /></SelectValue></SelectTrigger>
+                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code} disabled={item.code !== form.countryCode}><CountryOptionLabel code={item.code} name={item.name} dialingCode={item.dialingCode} /></SelectItem>)}</SelectContent>
                   </Select>
+                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><LocateFixed className="h-3.5 w-3.5 text-primary" />Pays détecté automatiquement : {getCountry(form.countryCode).name}. Les autres pays sont indisponibles.</p>
+                  <p className="text-[11px] text-muted-foreground">{locationStatus === 'granted' ? 'Localisation autorisée.' : locationStatus === 'checking' ? 'Vérification de la localisation…' : 'Autorisez la localisation dans les réglages de votre appareil pour continuer.'}</p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

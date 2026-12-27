@@ -48,7 +48,6 @@ export async function detectCountryByIp(): Promise<string> {
 }
 
 export function CountryProvider({ children }: { children: ReactNode }) {
-  const [choice, setChoice] = useState<CountryChoice | null>(() => readChoice());
   const [countryCode, setCountryCodeState] = useState(() => readChoice()?.code ?? DEFAULT_COUNTRY_CODE);
   const [countryLoading, setCountryLoading] = useState(true);
 
@@ -69,7 +68,6 @@ export function CountryProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       const next = { code, manual: false, savedAt: Date.now() };
       writeChoice(next);
-      setChoice(next);
       setCountryCodeState(code);
       setCountryLoading(false);
     });
@@ -86,7 +84,6 @@ export function CountryProvider({ children }: { children: ReactNode }) {
     const nextCode = code.toUpperCase();
     if (!COUNTRIES.some((country) => country.code === nextCode)) return;
     const next = { code: nextCode, manual: true, savedAt: Date.now() };
-    setChoice(next);
     setCountryCodeState(nextCode);
     setCountryLoading(false);
     writeChoice(next);

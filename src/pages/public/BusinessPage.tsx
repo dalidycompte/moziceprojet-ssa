@@ -271,9 +271,14 @@ export default function BusinessPage() {
           )}
 
           <section>
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <h2 className="text-lg font-bold text-balance">Ses annonces</h2>
-              <span className="shrink-0 text-xs text-muted-foreground">{listings.length} annonce(s)</span>
+            <div id="annonces" className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-balance">Ses annonces</h2>
+                <span className="text-xs text-muted-foreground">{listings.length} annonce(s) publiées par cet établissement</span>
+              </div>
+              <Button asChild variant="outline" size="sm" className="shrink-0">
+                <a href="#annonces">Plus d’annonces</a>
+              </Button>
             </div>
             {listings.length === 0 ? (
               <EmptyState
