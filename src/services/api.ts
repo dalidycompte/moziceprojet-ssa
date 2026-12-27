@@ -221,8 +221,16 @@ export async function fetchListingDetail(id: string): Promise<ListingDetail | nu
     restaurant_dishes: Dish[] | null;
     reviews: Review[] | null;
   };
+  // La page détail publique ne doit jamais exposer la vidéo d'une annonce
+  // suspendue/non publiée ou d'un abonnement expiré. La RLS laisse le
+  // propriétaire lire sa propre annonce : on neutralise donc la vidéo
+  // dès que l'annonce n'est pas publiée (les règles d'abonnement sont
+  // appliquées en base via listing_is_public pour les visiteurs).
+  const publicVideoUrl =
+    row.status === 'published' ? row.video_url : null;
   return {
     ...row,
+    video_url: publicVideoUrl,
     business: row.businesses ?? null,
     images: [...(row.listing_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
     dishes: [...(row.restaurant_dishes ?? [])].sort((a, b) => a.sort_order - b.sort_order),
@@ -1297,7 +1305,7 @@ export async function removeStorageImage(url: string): Promise<void> {
 const VIDEO_COLUMNS = `
   id, listing_id, business_id, owner_id, video_url, thumbnail_url, caption,
   like_count, comment_count, share_count, sort_order, created_at,
-  listings!videos_listing_id_fkey!inner(title, category, city, country_code),
+  listings!videos_listing_id_fkey!inner(title, category, city, country_code, status),
   businesses!videos_business_id_fkey(name, logo_url)
 `;
 
@@ -1333,13 +1341,24 @@ export async function fetchVideoFeed(limit = 12, countryCode?: string): Promise<
     .from('videos')
     .select(VIDEO_COLUMNS)
     .eq('is_active', true)
+    // Défense en profondeur : la RLS publique exige déjà
+    // listing_is_public(listing_id) (annonce publiée + abonnement actif).
+    // On filtre aussi explicitement les annonces publiées pour que le
+    // propriétaire connecté ne voie jamais ses propres vidéos masquées.
+    .eq('listings.status', 'published')
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false })
     .limit(limit);
   if (countryCode) query = query.eq('listings.country_code', countryCode);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []).map((row) => toVideoFeedItem(row as unknown as RawVideo));
+  return (data ?? [])
+    .map((row) => row as unknown as RawVideo)
+    .filter((row) => {
+      const listing = row.listings as { status?: string } | null | undefined;
+      return listing?.status === 'published' && Boolean(row.video_url);
+    })
+    .map((row) => toVideoFeedItem(row));
 }
 
 export async function toggleVideoLike(

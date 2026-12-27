@@ -13,7 +13,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  MailCheck,
   MapPin,
   Phone,
   ShieldCheck,
@@ -240,7 +239,6 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
   const [trialDays, setTrialDays] = useState(7);
   const [cities, setCities] = useState<Awaited<ReturnType<typeof fetchCities>>>([]);
   const [citiesLoading, setCitiesLoading] = useState(true);
@@ -358,7 +356,7 @@ export default function RegisterPage() {
     setSubmitError(null);
     setSubmitting(true);
 
-    const { error, needsConfirmation } = await signUp({
+    const { error } = await signUp({
       email: form.email.trim(),
       password: form.password,
       firstName: form.firstName.trim(),
@@ -380,13 +378,6 @@ export default function RegisterPage() {
       return;
     }
 
-    if (needsConfirmation) {
-      setSubmitting(false);
-      setConfirmationEmail(form.email.trim());
-      toast.success('Compte créé. Vérifiez votre boîte mail pour l’activer.');
-      return;
-    }
-
     setPendingSetup({
       name: `${form.firstName.trim()} ${form.lastName.trim()}`,
       accountType: form.accountType as AccountType,
@@ -394,44 +385,6 @@ export default function RegisterPage() {
       countryCode: form.countryCode,
       phone: form.phone.trim(),
     });
-  }
-
-  if (confirmationEmail) {
-    return (
-      <div className="auth-canvas flex min-h-screen flex-col items-center justify-center px-4 py-10">
-        <Link to="/" className="mb-5 flex w-fit items-center" aria-label="Mozice — accueil">
-          <BrandLogo className="h-9 md:h-11" />
-        </Link>
-
-        <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-primary" />
-
-          <div className="p-5 md:p-6">
-            <div className="flex justify-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <MailCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </div>
-
-            <h1 className="mt-4 text-center font-heading text-xl font-extrabold tracking-tight text-balance md:text-2xl">
-              Vérifiez votre boîte mail
-            </h1>
-            <p className="mt-2 text-center text-[13px] leading-relaxed text-pretty text-muted-foreground">
-              Un lien d’activation a été envoyé à{' '}
-              <span className="font-semibold text-foreground">{confirmationEmail}</span>. Cliquez sur ce lien pour
-              activer votre compte, puis connectez-vous.
-            </p>
-            <p className="mt-2 text-center text-[11px] leading-relaxed text-pretty text-muted-foreground">
-              Pensez à vérifier vos courriers indésirables si le message n’apparaît pas dans les minutes qui suivent.
-            </p>
-
-            <Button asChild className="mt-5 min-h-11 w-full">
-              <Link to="/login">Aller à la connexion</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   const checks = passwordChecks(form.password);

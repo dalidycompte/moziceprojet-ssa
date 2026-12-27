@@ -32,7 +32,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { LISTING_STATUS_CLASS, LISTING_STATUS_LABEL, RENTAL_AVAILABILITY_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@/lib/constants';
-import { daysLeft, formatDate, formatRelative } from '@/lib/format';
+import { getCountry } from '@/lib/countries';
+import { daysLeft, formatRelative, formatSubscriptionEnd } from '@/lib/format';
 import {
   fetchBusinessStats,
   fetchConversations,
@@ -49,9 +50,13 @@ const AVAILABILITY_OPTIONS = Object.entries(RENTAL_AVAILABILITY_LABEL);
 
 function SubscriptionBanner({
   subscription,
+  countryCode,
 }: {
   subscription: (Subscription & { plan_name: string | null }) | null;
+  countryCode?: string | null;
 }) {
+  const country = getCountry(countryCode);
+  const endLabel = (value: string) => formatSubscriptionEnd(value, countryCode, country.name);
   if (!subscription) {
     return (
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-warning/15 p-4 md:flex-row md:items-center md:justify-between">
@@ -76,7 +81,7 @@ function SubscriptionBanner({
             Essai gratuit — {remaining} jour{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
           </p>
           <p className="mt-1 text-xs text-pretty text-muted-foreground">
-            Votre essai se termine le {formatDate(subscription.expires_at)}. Souscrivez pour conserver la visibilité
+            Votre essai se termine le {endLabel(subscription.expires_at)}. Souscrivez pour conserver la visibilité
             de votre flotte.
           </p>
         </div>
@@ -96,7 +101,7 @@ function SubscriptionBanner({
           <div className="min-w-0">
             <p className="text-sm font-semibold text-balance">Abonnement {subscription.plan_name ?? 'Mozice Pro'} — actif</p>
             <p className="mt-1 text-xs text-pretty text-muted-foreground">
-              Valable jusqu'au {formatDate(subscription.expires_at)} · {remaining} jour{remaining > 1 ? 's' : ''} restant
+              Valable jusqu'au {endLabel(subscription.expires_at)} · {remaining} jour{remaining > 1 ? 's' : ''} restant
               {remaining > 1 ? 's' : ''}
             </p>
           </div>
@@ -114,7 +119,7 @@ function SubscriptionBanner({
           Abonnement {SUBSCRIPTION_STATUS_LABEL[subscription.status].toLowerCase()}
         </p>
         <p className="mt-1 text-xs text-pretty text-muted-foreground">
-          Vos véhicules sont masqués du public depuis le {formatDate(subscription.expires_at)}. Renouvelez pour les
+          Vos véhicules sont masqués du public depuis le {endLabel(subscription.expires_at)}. Renouvelez pour les
           réafficher immédiatement.
         </p>
       </div>
@@ -126,7 +131,7 @@ function SubscriptionBanner({
 }
 
 export default function CarRentalOverviewPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [business, setBusiness] = useState<Business | null>(null);
@@ -298,7 +303,7 @@ export default function CarRentalOverviewPage() {
         </Card>
       ) : (
         <>
-          <SubscriptionBanner subscription={subscription} />
+          <SubscriptionBanner subscription={subscription} countryCode={business?.country_code ?? profile?.country_code} />
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard

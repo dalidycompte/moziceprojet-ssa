@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/db/supabase';
 import { BILLING_PERIOD_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@/lib/constants';
-import { daysLeft, formatCurrency, formatDate } from '@/lib/format';
+import { getCountry } from '@/lib/countries';
+import { daysLeft, formatCurrency, formatDate, formatSubscriptionEnd } from '@/lib/format';
 import {
   fetchMyBusiness,
   fetchPlansForAccountType,
@@ -291,7 +292,7 @@ export default function ProSubscriptionPage() {
                 </div>
                 <div className="min-w-0 rounded-md border border-border p-3">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Fin</p>
-                  <p className="mt-1 text-sm font-medium">{formatDate(subscription.expires_at)}</p>
+                  <p className="mt-1 text-sm font-medium">{formatSubscriptionEnd(subscription.expires_at, business?.country_code ?? profile?.country_code, getCountry(business?.country_code ?? profile?.country_code).name)}</p>
                 </div>
                 <div className="min-w-0 rounded-md border border-border p-3">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Jours restants</p>

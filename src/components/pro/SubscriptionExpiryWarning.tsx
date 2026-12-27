@@ -3,43 +3,67 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatDate } from '@/lib/format';
-import { getExpiryStatus, type ExpiryStatus } from '@/lib/subscription-expiry';
+import { useNow } from '@/hooks/use-now';
+import { getCountry } from '@/lib/countries';
+import { formatSubscriptionEnd } from '@/lib/format';
+import { type ExpiryStatus, getExpiryStatus } from '@/lib/subscription-expiry';
 import { fetchMyBusiness, fetchSubscriptionWithPlan } from '@/services/api';
 
 /**
  * Avertissement d'expiration proche, visible sur toutes les pages de
  * l'espace professionnel (monté dans le shell pro). Il ne s'affiche que
- * lorsque l'abonnement expire dans 7 jours ou moins.
+ * lorsque l'abonnement expire dans 7 jours ou moins. La date et l'heure
+ * exactes de fin sont affichées dans le fuseau horaire du pays du vendeur
+ * (business.country_code, à défaut le pays du profil), et le statut est
+ * recalculé périodiquement pour rester exact sans rechargement.
  */
 export function SubscriptionExpiryWarning() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const location = useLocation();
   const [status, setStatus] = useState<ExpiryStatus | null>(null);
+  const [countryCode, setCountryCode] = useState<string | null>(null);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const now = useNow();
 
   const load = useCallback(async () => {
     if (!user) {
       setStatus(null);
+      setCountryCode(null);
       return;
     }
     try {
       const business = await fetchMyBusiness(user.id);
       if (!business) {
         setStatus(null);
+        setCountryCode(null);
         return;
       }
       const subscription = await fetchSubscriptionWithPlan(business.id);
       setStatus(getExpiryStatus(subscription));
+      setCountryCode(business.country_code ?? profile?.country_code ?? null);
     } catch {
       // L'avertissement ne doit jamais bloquer l'interface en cas d'erreur.
       setStatus(null);
     }
-  }, [user]);
+  }, [user, profile?.country_code]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Recalcul du statut à chaque tick d'horloge : le bandeau disparaît dès
+  // l'expiration effective et le nombre de jours restants reste juste.
+  useEffect(() => {
+    setStatus((current) => {
+      if (!current) return current;
+      const remaining = Math.max(
+        0,
+        Math.ceil((new Date(current.expiresAt).getTime() - now) / 86400000),
+      );
+      if (remaining > 7) return null;
+      return { ...current, remainingDays: remaining, urgent: remaining <= 3 };
+    });
+  }, [now]);
 
   // Sur la page Abonnement, le bandeau d'état existant suffit : pas de doublon.
   if (!status || location.pathname === '/pro/subscription') return null;
@@ -51,6 +75,7 @@ export function SubscriptionExpiryWarning() {
       : status.remainingDays === 1
         ? 'expire demain'
         : `expire dans ${status.remainingDays} jours`;
+  const country = getCountry(countryCode);
 
   return (
     <div
@@ -74,7 +99,7 @@ export function SubscriptionExpiryWarning() {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-balance">
             Attention : votre abonnement {status.trial ? "d'essai" : status.planName ?? 'Mozice Pro'} {dayLabel} (
-            {formatDate(status.expiresAt)}).
+            {formatSubscriptionEnd(status.expiresAt, countryCode, country.name)}).
           </p>
           <p className="mt-1 text-xs text-pretty text-muted-foreground">
             À l’expiration, vos annonces seront masquées du public et n’apparaîtront plus dans le fil d’actualité ni

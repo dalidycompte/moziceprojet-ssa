@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useFavoriteToggle } from '@/lib/favorites';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import PageMeta from '@/components/common/PageMeta';
@@ -43,6 +42,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { CATEGORY_LABEL, CATEGORY_PATH, listingCategoryLabel, RENTAL_AVAILABILITY_CLASS, RENTAL_AVAILABILITY_LABEL } from '@/lib/constants';
+import { useFavoriteToggle } from '@/lib/favorites';
 import {
   directionsUrl,
   formatCurrency,
@@ -697,7 +697,7 @@ export default function ListingDetailPage() {
         <Gallery images={images} title={listing.title} onOpen={(index) => setLightbox(index)} />
       </div>
 
-      {listing.video_url && (
+      {listing.status === 'published' && listing.video_url && (
         <section className="mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2 p-4 md:p-5">
             <h2 className="flex items-center gap-2 text-lg font-bold">

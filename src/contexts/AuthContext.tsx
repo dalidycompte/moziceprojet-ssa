@@ -56,7 +56,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isPro: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (payload: SignUpPayload) => Promise<{ error: Error | null; needsConfirmation: boolean }>;
+  signUp: (payload: SignUpPayload) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
@@ -212,7 +212,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password: payload.password,
         options: {
-          emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
           data: {
             first_name: payload.firstName,
             last_name: payload.lastName,
@@ -225,7 +224,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (error) throw error;
 
-      if (data.user) {
+      // Aucune confirmation e-mail : le compte est utilisable immédiatement.
+      // Si le projet ne renvoie pas de session malgré tout, on se connecte
+      // aussitôt avec les identifiants fournis pour ouvrir l'espace pro.
+      let userId = data.user?.id ?? null;
+      if (!data.session) {
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password: payload.password,
+        });
+        if (signInError) throw signInError;
+        userId = signInData.user?.id ?? userId;
+      }
+
+      // Confirmation e-mail supprimée : on active le compte côté serveur
+      // (Edge Function) pour qu'aucune vérification par e-mail ne soit
+      // jamais requise, même si le projet Auth l'exige encore en interne.
+      // Un échec ici ne bloque pas l'inscription déjà réussie.
+      try {
+        await supabase.functions.invoke('activate-account', { body: {} });
+      } catch (activationError) {
+        console.warn('Activation immédiate du compte non appliquée', (activationError as Error).message);
+      }
+
+      if (userId) {
         const { error: profileError } = await supabase
           .from('profiles')
           .update({
@@ -235,13 +257,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             secret_answer_hash: answerHash,
             secret_phrase_hash: phraseHash,
           })
-          .eq('id', data.user.id);
+          .eq('id', userId);
         if (profileError) console.error('Profile completion failed', profileError.message);
       }
 
-      return { error: null, needsConfirmation: !data.session };
+      return { error: null };
     } catch (error) {
-      return { error: error as Error, needsConfirmation: false };
+      return { error: error as Error };
     }
   }, []);
 

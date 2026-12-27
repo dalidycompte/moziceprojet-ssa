@@ -1,3 +1,5 @@
+import { getCountryTimeZone } from '@/lib/countries';
+
 export function formatCurrency(amount: number | null | undefined, currency = 'XAF'): string {
   if (amount === null || amount === undefined) return '—';
   const formatted = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(amount);
@@ -24,6 +26,49 @@ export function formatDateTime(value: string | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(value));
+}
+
+/**
+ * Date ET heure exactes de fin d'abonnement, converties dans le fuseau
+ * horaire du pays de l'utilisateur (ex. « 3 janv. 2027 à 14:30 (heure de
+ * Brazzaville) »). Si le pays est inconnu, on retombe sur le fuseau du
+ * navigateur, puis sur UTC. Le libellé du fuseau est toujours précisé pour
+ * éviter toute ambiguïté.
+ */
+export function formatSubscriptionEnd(
+  value: string | null | undefined,
+  countryCode?: string | null,
+  countryName?: string | null,
+): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const timeZone =
+    getCountryTimeZone(countryCode) ??
+    (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined) ??
+    'UTC';
+  let formatted: string;
+  try {
+    formatted = new Intl.DateTimeFormat('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }).format(date);
+  } catch {
+    formatted = new Intl.DateTimeFormat('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+    return formatted;
+  }
+  const zoneLabel = countryName?.trim() ? `heure de ${countryName.trim()}` : `heure locale (${timeZone.replace('_', ' ')})`;
+  return `${formatted} (${zoneLabel})`;
 }
 
 export function formatRelative(value: string | null | undefined): string {
