@@ -12,7 +12,6 @@ import {
   KeyRound,
   Loader2,
   Lock,
-  LocateFixed,
   Mail,
   MapPin,
   Phone,
@@ -26,6 +25,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -36,7 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/contexts/AuthContext';
 import { useCountryLocation } from '@/contexts/CountryContext';
 import { ACCOUNT_TYPES, SECRET_QUESTIONS } from '@/lib/constants';
-import { getCountry } from '@/lib/countries';
+import { COUNTRIES, getCountry } from '@/lib/countries';
 import { cn } from '@/lib/utils';
 import { createBusiness, fetchCities, fetchTrialSettings } from '@/services/api';
 import type { AccountType } from '@/types/types';
@@ -242,7 +242,6 @@ export default function RegisterPage() {
   const [trialDays, setTrialDays] = useState(7);
   const [cities, setCities] = useState<Awaited<ReturnType<typeof fetchCities>>>([]);
   const [citiesLoading, setCitiesLoading] = useState(true);
-  const [locationStatus, setLocationStatus] = useState<'checking' | 'granted' | 'denied' | 'unsupported'>('checking');
   const [pendingSetup, setPendingSetup] = useState<{
     name: string;
     accountType: AccountType;
@@ -259,18 +258,6 @@ export default function RegisterPage() {
       phone: !current.phone.trim() || /^\+\d{1,4}\s*$/.test(current.phone) ? `${location.country.dialingCode} ` : current.phone,
     }));
   }, [location.countryCode, location.country.dialingCode]);
-
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocationStatus('unsupported');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      () => setLocationStatus('granted'),
-      () => setLocationStatus('denied'),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
-    );
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -363,12 +350,6 @@ export default function RegisterPage() {
     setErrors(stepErrors);
     if (Object.keys(stepErrors).length > 0) {
       toast.error('Vérifiez les champs signalés avant de créer votre compte.');
-      return;
-    }
-    if (locationStatus !== 'granted') {
-      const message = 'Activez la localisation de votre appareil pour créer votre compte.';
-      setSubmitError(message);
-      toast.error(message);
       return;
     }
 
@@ -516,22 +497,18 @@ export default function RegisterPage() {
 
                 <SectionTitle icon={MapPin} title="Coordonnées" hint="Ville, téléphone et e-mail" />
 
-                <div className="rounded-lg border border-primary/25 bg-primary/5 p-3">
-                  <div className="flex items-start gap-2">
-                    <LocateFixed className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">Pays détecté automatiquement</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {getCountry(form.countryCode).name} · ce pays est associé à votre compte et ne peut pas être modifié.
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {locationStatus === 'checking' && 'Vérification de l’autorisation de localisation…'}
-                        {locationStatus === 'granted' && 'Localisation autorisée.'}
-                        {locationStatus === 'denied' && 'Autorisation refusée : activez-la dans les réglages de votre appareil.'}
-                        {locationStatus === 'unsupported' && 'La localisation est indisponible sur cet appareil.'}
-                      </p>
-                    </div>
-                  </div>
+                <div className="space-y-1.5">
+                  <FieldLabel htmlFor="reg-country" required>Pays</FieldLabel>
+                  <Select value={form.countryCode} onValueChange={(code) => {
+                    const dial = getCountry(code).dialingCode;
+                    update('countryCode', code);
+                    update('city', '');
+                    update('phone', `${dial} `);
+                    location.setCountryCode(code);
+                  }} disabled={submitting}>
+                    <SelectTrigger id="reg-country" className={FIELD_CLASS}><SelectValue><CountryOptionLabel code={form.countryCode} name={getCountry(form.countryCode).name} dialingCode={getCountry(form.countryCode).dialingCode} /></SelectValue></SelectTrigger>
+                    <SelectContent>{COUNTRIES.map((item) => <SelectItem key={item.code} value={item.code}><CountryOptionLabel code={item.code} name={item.name} dialingCode={item.dialingCode} /></SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

@@ -12,7 +12,6 @@ import { fetchCities, searchListings } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
 type GeoStatus = 'idle' | 'locating' | 'granted' | 'denied' | 'unsupported';
-type NearbyCategory = 'all' | 'hotel' | 'restaurant' | 'apartment' | 'car_rental';
 
 interface Coordinates {
   lat: number;
@@ -24,18 +23,7 @@ function locationLabel(listing: ListingCardData): string {
   return parts.length > 0 ? parts.join(', ') : 'Localisation à confirmer';
 }
 
-function distanceKm(from: Coordinates, listing: ListingCardData): number | null {
-  if (listing.latitude === null || listing.longitude === null) return null;
-  const toRad = (value: number) => (value * Math.PI) / 180;
-  const dLat = toRad(listing.latitude - from.lat);
-  const dLng = toRad(listing.longitude - from.lng);
-  const lat1 = toRad(from.lat);
-  const lat2 = toRad(listing.latitude);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function ResultRow({ listing, distance }: { listing: ListingCardData; distance: number | null }) {
+function ResultRow({ listing }: { listing: ListingCardData }) {
   const price = primaryPrice(listing);
 
   return (
@@ -59,7 +47,6 @@ function ResultRow({ listing, distance }: { listing: ListingCardData; distance: 
           <MapPin className="h-3 w-3 shrink-0" />
           <span className="truncate">{locationLabel(listing)}</span>
         </p>
-        {distance !== null && <p className="text-xs font-medium text-primary">{distance < 1 ? '< 1 km' : `${distance.toFixed(1)} km`} de vous</p>}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="flex items-center gap-1">
             <Star className="h-3 w-3 fill-warning text-warning" />
@@ -89,7 +76,6 @@ export default function NearbyPage() {
   const [error, setError] = useState<string | null>(null);
   const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
   const [fallbackCity, setFallbackCity] = useState('');
-  const [category, setCategory] = useState<NearbyCategory>('all');
 
   const requestLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -146,21 +132,10 @@ export default function NearbyPage() {
     };
   }, [countryCode]);
 
-  const visibleListings = useMemo(() => {
-    const filtered = listings.filter((listing) => {
-      if (category !== 'all' && listing.category !== category) return false;
-      if (fallbackCity && listing.city !== fallbackCity) return false;
-      if (status === 'granted' && coords) {
-        const distance = distanceKm(coords, listing);
-        return distance !== null && distance <= 100;
-      }
-      return true;
-    });
-    return [...filtered].sort((a, b) => {
-      if (!coords || status !== 'granted') return 0;
-      return (distanceKm(coords, a) ?? Number.POSITIVE_INFINITY) - (distanceKm(coords, b) ?? Number.POSITIVE_INFINITY);
-    });
-  }, [listings, fallbackCity, category, coords, status]);
+  const visibleListings = useMemo(
+    () => (fallbackCity ? listings.filter((listing) => listing.city === fallbackCity) : listings),
+    [listings, fallbackCity],
+  );
 
   const mapUrl = coords
     ? mapsEmbedUrl(coords.lat, coords.lng)
@@ -179,19 +154,7 @@ export default function NearbyPage() {
           </p>
         </div>
 
-        <div className="grid w-full shrink-0 grid-cols-1 gap-2 sm:grid-cols-2 md:w-auto">
-          <Select value={category} onValueChange={(value) => setCategory(value as NearbyCategory)}>
-            <SelectTrigger className="min-h-12 w-full md:min-h-10 md:w-56" aria-label="Filtrer par catégorie">
-              <SelectValue placeholder="Toutes les catégories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Toutes les catégories</SelectItem>
-              <SelectItem value="hotel">Hôtel</SelectItem>
-              <SelectItem value="restaurant">Restaurant</SelectItem>
-              <SelectItem value="apartment">Appartement</SelectItem>
-              <SelectItem value="car_rental">Location de voiture</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex shrink-0 items-center gap-2">
           <Select
             value={fallbackCity || 'all'}
             onValueChange={(value) => setFallbackCity(value === 'all' ? '' : value)}
@@ -237,8 +200,8 @@ export default function NearbyPage() {
                   {status === 'unsupported' ? 'Géolocalisation indisponible' : 'Localisation refusée'}
                 </p>
                 <p className="mt-1 text-xs text-pretty text-muted-foreground">
-                  Autorisez l’accès à votre position pour filtrer les annonces dans un rayon de 100 km, ou utilisez
-                  la ville de remplacement et le filtre de catégorie ci-dessus.
+                  Autorisez l’accès à votre position pour voir les annonces autour de vous, ou choisissez une ville
+                  manuellement dans le sélecteur ci-dessus.
                 </p>
               </div>
             </div>
@@ -306,7 +269,7 @@ export default function NearbyPage() {
           {!loading && !error && visibleListings.length > 0 && (
             <div className="flex flex-col gap-2">
               {visibleListings.map((listing) => (
-                <ResultRow key={listing.id} listing={listing} distance={coords && status === 'granted' ? distanceKm(coords, listing) : null} />
+                <ResultRow key={listing.id} listing={listing} />
               ))}
             </div>
           )}

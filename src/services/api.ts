@@ -32,7 +32,7 @@ import type {
 } from '@/types/types';
 
 const CARD_COLUMNS = `
-  id, business_id, title, category, city, district, latitude, longitude,
+  id, business_id, title, category, city, district,
   price_hour, price_day, price_night, price_week, price_month, price_sejour, currency,
   rating_avg, reviews_count, views_count, is_verified, is_sponsored,
   bedrooms, bathrooms, living_rooms, apartment_variant, simple_property_type, restaurant_variant, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
@@ -56,8 +56,6 @@ function toCard(row: RawCard): ListingCardData {
     restaurant_variant: (row.restaurant_variant as string) ?? null,
     city: (row.city as string) ?? null,
     district: (row.district as string) ?? null,
-    latitude: row.latitude as number | null,
-    longitude: row.longitude as number | null,
     price_hour: row.price_hour as number | null,
     price_day: row.price_day as number | null,
     price_night: row.price_night as number | null,
