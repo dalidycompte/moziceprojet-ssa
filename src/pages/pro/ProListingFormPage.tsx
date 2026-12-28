@@ -291,7 +291,7 @@ function ChipGroup({
 export default function ProListingFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const isEdit = Boolean(id);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -322,11 +322,11 @@ export default function ProListingFormPage() {
     const stored = readDraft<{ form: FormState; images: string[]; dishDrafts: DishDraft[] }>(draftKey);
     if (!stored?.value?.form) return;
     const lockedCategory = business?.account_type ?? profile?.account_type;
-    setForm((current) => ({ ...current, ...stored.value.form, ...(lockedCategory ? { category: lockedCategory } : {}) }));
+    setForm((current) => ({ ...current, ...stored.value.form, ...(!isAdmin && lockedCategory ? { category: lockedCategory } : {}) }));
     if (Array.isArray(stored.value.images)) setImages(stored.value.images);
     if (Array.isArray(stored.value.dishDrafts)) setDishDrafts(stored.value.dishDrafts);
     toast.success('Brouillon restauré : vous reprenez votre saisie là où vous l’aviez laissée.');
-  }, [loading, isEdit, draftChecked, draftKey]);
+  }, [loading, isEdit, draftChecked, draftKey, isAdmin]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -367,7 +367,7 @@ export default function ProListingFormPage() {
         const stored = readDraft<{ form: FormState; images: string[]; dishDrafts: DishDraft[] }>(draftKey);
         if (stored?.value?.form) {
           const lockedCategory = biz?.account_type ?? profile?.account_type;
-          setForm((current) => ({ ...EMPTY_FORM, ...current, ...stored.value.form, ...(lockedCategory ? { category: lockedCategory } : {}) }));
+          setForm((current) => ({ ...EMPTY_FORM, ...current, ...stored.value.form, ...(!isAdmin && lockedCategory ? { category: lockedCategory } : {}) }));
           if (Array.isArray(stored.value.images)) setImages(stored.value.images);
           if (Array.isArray(stored.value.dishDrafts)) setDishDrafts(stored.value.dishDrafts);
           setDraftChecked(true);
@@ -394,7 +394,7 @@ export default function ProListingFormPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, id, draftKey, profile?.account_type, profile?.phone, profile?.city, profile?.country_code]);
+  }, [user, id, draftKey, profile?.account_type, profile?.phone, profile?.city, profile?.country_code, isAdmin]);
 
   useEffect(() => {
     void load();
@@ -434,7 +434,7 @@ export default function ProListingFormPage() {
     });
   };
 
-  const categoryLocked = !isEdit && Boolean(business?.account_type ?? profile?.account_type);
+  const categoryLocked = !isAdmin && Boolean(business?.account_type ?? profile?.account_type);
   const isLodging = form.category === 'hotel' || form.category === 'apartment';
   const isRestaurant = form.category === 'restaurant';
   const isSimpleApartment = isLodging && form.category === 'apartment' && form.apartmentVariant === 'simple';
@@ -771,7 +771,7 @@ export default function ProListingFormPage() {
               <p className="text-[11px] text-muted-foreground">
                 {categoryLocked
                   ? 'La catégorie est imposée par le type de votre compte professionnel.'
-                  : 'La catégorie détermine les champs spécifiques affichés plus bas.'}
+                  : 'Administrateur : vous pouvez publier dans les quatre catégories disponibles.'}
               </p>
             </div>
 
