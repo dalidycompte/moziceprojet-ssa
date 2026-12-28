@@ -16,13 +16,13 @@ import { EmptyState } from '@/components/common/EmptyState';
 import PageMeta from '@/components/common/PageMeta';
 import { WhatsAppIcon } from '@/components/common/WhatsAppIcon';
 import { ListingCard } from '@/components/public/ListingCard';
+import { ListingMap } from '@/components/public/ListingMap';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CATEGORY_LABEL } from '@/lib/constants';
-import { mapsEmbedUrl } from '@/lib/format';
 import { type BusinessPublicProfile, fetchBusinessPublicProfile } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
@@ -104,9 +104,6 @@ export default function BusinessPage() {
   const location = [business.district, business.city].filter(Boolean).join(', ');
   const address = business.address ?? [business.street, business.district, business.city].filter(Boolean).join(', ');
   const hasCoords = business.latitude !== null && business.longitude !== null;
-  const mapSrc = hasCoords
-    ? mapsEmbedUrl(business.latitude as number, business.longitude as number, business.name)
-    : null;
   const description =
     business.description?.trim() ||
     `${business.name} vous accueille à ${location || 'Pointe-Noire'}. Découvrez ses annonces et contactez directement l’établissement.`;
@@ -250,22 +247,19 @@ export default function BusinessPage() {
             </CardContent>
           </Card>
 
-          {mapSrc && (
+          {hasCoords && (
             <Card className="overflow-hidden border-border shadow-card">
               <CardHeader className="pb-2">
                 <CardTitle role="heading" aria-level={2} className="text-base">Localisation</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="aspect-[4/3] w-full md:aspect-video">
-                  <iframe
-                    title={`Carte de ${business.name}`}
-                    src={mapSrc}
-                    className="h-full w-full border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    allowFullScreen
-                  />
-                </div>
+                <ListingMap
+                  destination={{ lat: business.latitude as number, lng: business.longitude as number }}
+                  destinationLabel={business.name}
+                  origin={null}
+                  heightClassName="h-72 md:h-96"
+                  className="border-t-0"
+                />
               </CardContent>
             </Card>
           )}

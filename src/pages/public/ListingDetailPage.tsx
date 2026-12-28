@@ -32,6 +32,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import PageMeta from '@/components/common/PageMeta';
 import { WhatsAppIcon } from '@/components/common/WhatsAppIcon';
 import { ImageLightbox } from '@/components/public/ImageLightbox';
+import { ListingMap } from '@/components/public/ListingMap';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -47,8 +48,6 @@ import {
   directionsUrl,
   formatCurrency,
   formatDate,
-  mapsDirectionsEmbedUrl,
-  mapsEmbedUrl,
   primaryPrice,
   whatsappLink,
 } from '@/lib/format';
@@ -813,21 +812,14 @@ export default function ListingDetailPage() {
                 </Button>
               </form>
             )}
-            <iframe
-              key={routeOrigin ? 'route' : 'place'}
-              title={`Carte — ${listing.title}`}
-              src={
-                routeOrigin
-                  ? mapsDirectionsEmbedUrl(routeOrigin, {
-                      lat: listing.latitude,
-                      lng: listing.longitude,
-                      query: mapQuery,
-                    })
-                  : mapsEmbedUrl(listing.latitude, listing.longitude, mapQuery)
+            <ListingMap
+              destination={
+                listing.latitude !== null && listing.longitude !== null
+                  ? { lat: listing.latitude, lng: listing.longitude }
+                  : null
               }
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="h-64 w-full border-t border-border md:h-80"
+              destinationLabel={listing.title}
+              origin={routeOrigin}
             />
           </section>
 

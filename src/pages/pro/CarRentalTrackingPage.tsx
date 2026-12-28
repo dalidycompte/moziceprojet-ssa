@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AvailabilityBadge, vehicleTitle } from '@/components/pro/CarRentalSummary';
+import { ListingMap } from '@/components/public/ListingMap';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { directionsUrl, mapsEmbedUrl } from '@/lib/format';
+import { directionsUrl } from '@/lib/format';
 import { fetchMyListings, updateListing } from '@/services/api';
 import type { Listing } from '@/types/types';
 
@@ -360,13 +361,12 @@ export default function CarRentalTrackingPage() {
             {target ? (
               <>
                 <div className="overflow-hidden rounded-lg border border-border">
-                  <iframe
-                    key={`${target.lat},${target.lng}`}
-                    title={`Position de ${target.label}`}
-                    src={mapsEmbedUrl(target.lat, target.lng, target.label)}
-                    className="h-[320px] w-full sm:h-[380px]"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
+                  <ListingMap
+                    destination={{ lat: target.lat, lng: target.lng }}
+                    destinationLabel={target.label}
+                    origin={null}
+                    heightClassName="h-[320px] sm:h-[380px]"
+                    className="border-t-0"
                   />
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

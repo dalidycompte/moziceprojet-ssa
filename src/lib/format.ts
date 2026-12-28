@@ -177,3 +177,30 @@ export function directionsUrl(
   if (origin) params.set('origin', `${origin.lat},${origin.lng}`);
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
+
+/**
+ * URL du service routier public OSRM (sans clé API), utilisée par la carte
+ * de repli OpenStreetMap quand aucune clé Google Maps n'est configurée.
+ * Renvoie le tracé routier (GeoJSON) entre le visiteur et l'annonce.
+ */
+export function osrmRouteUrl(
+  origin: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+): string {
+  return `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`;
+}
+
+/**
+ * URL du géocodeur public Nominatim (sans clé API), utilisée pour transformer
+ * le point de départ saisi manuellement par le visiteur en coordonnées,
+ * afin de dessiner l'itinéraire sur la carte OpenStreetMap.
+ */
+export function nominatimSearchUrl(query: string): string {
+  const params = new URLSearchParams({
+    q: query,
+    format: 'jsonv2',
+    limit: '1',
+    'accept-language': 'fr',
+  });
+  return `https://nominatim.openstreetmap.org/search?${params.toString()}`;
+}

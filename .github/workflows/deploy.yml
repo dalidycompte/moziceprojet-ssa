@@ -37,6 +37,9 @@ jobs:
           VITE_SUPABASE_URL: https://quvckpanhylwkrjilkoi.supabase.co
           # This publishable key is intended for browser applications; RLS policies protect database access.
           VITE_SUPABASE_ANON_KEY: sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz
+          # Clé Google Maps régénérée et restreinte (référents HTTP du site).
+          # Optionnelle : sans elle, les cartes basculent sur OpenStreetMap.
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY || vars.VITE_GOOGLE_MAPS_API_KEY }}
       - name: Add SPA fallback for GitHub Pages deep links
         run: cp dist/index.html dist/404.html
       - name: Upload Pages artifact

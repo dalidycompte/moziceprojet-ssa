@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useCountryLocation } from '@/contexts/CountryContext';
+import { ListingMap } from '@/components/public/ListingMap';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrency, mapsEmbedUrl, primaryPrice } from '@/lib/format';
+import { formatCurrency, primaryPrice } from '@/lib/format';
 import { fetchCities, fetchNearbyListings, searchListings } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
@@ -177,10 +178,6 @@ export default function NearbyPage() {
     });
   }, [listings, fallbackCity, category, coords, status]);
 
-  const mapUrl = coords
-    ? mapsEmbedUrl(coords.lat, coords.lng)
-    : mapsEmbedUrl(null, null, fallbackCity || 'Brazzaville, Congo');
-
   const showPermissionCard = status === 'denied' || status === 'unsupported';
 
   return (
@@ -329,12 +326,12 @@ export default function NearbyPage() {
 
         <div className="w-full shrink-0 md:w-[42%]">
           <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
-            <iframe
-              title="Carte des annonces à proximité"
-              src={mapUrl}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="h-64 w-full md:h-[70vh]"
+            <ListingMap
+              destination={coords}
+              destinationLabel="Votre position"
+              origin={null}
+              heightClassName="h-64 md:h-[70vh]"
+              className="border-t-0"
             />
           </div>
           <p className="mt-2 text-xs text-pretty text-muted-foreground">
