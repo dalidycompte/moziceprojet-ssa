@@ -351,6 +351,18 @@ export default function ProMessagesPage() {
                 </div>
 
                 <div className="border-t border-border p-3">
+                  {!(activeConversation as { client_id?: string | null }).client_id ? (
+                    <div className="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+                      <p className="font-medium text-foreground">Conversation anonyme — réponse hors Mozice</p>
+                      <p className="mt-1 text-xs leading-relaxed">
+                        Ce visiteur n’a pas de compte Mozice : il ne peut pas recevoir de réponse ici.
+                        Contactez-le directement
+                        {activeConversation.client_email ? <> par e-mail à <span className="font-medium text-foreground">{activeConversation.client_email}</span></> : null}
+                        {activeConversation.client_phone ? <> ou par téléphone au <span className="font-medium text-foreground">{activeConversation.client_phone}</span></> : null}
+                        {' '}en mentionnant votre établissement et l’annonce concernée.
+                      </p>
+                    </div>
+                  ) : (
                   <div className="flex items-end gap-2">
                     <Textarea
                       value={draft}
@@ -395,6 +407,7 @@ export default function ProMessagesPage() {
                       {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </Button>
                   </div>
+                  )}
                 </div>
               </div>
             )}

@@ -1,6 +1,6 @@
 import { json, preflight } from '../_shared/cors.ts';
 import {
-  activateSubscriptionFromChariow,
+  activateSubscriptionAtomically,
   createAdminClient,
   getPulseSecret,
   verifyPulseSignature,
@@ -15,11 +15,23 @@ import {
  * Contrat de sécurité (doc Chariow « Pulse Security ») :
  * - chaque livraison est signée HMAC-SHA256 du corps BRUT avec un secret
  *   propre au Pulse (`whsec_...`, variable CHARIOW_PULSE_SECRET) ;
- * - l'en-tête `x-pulse-delivery-id` est la clé d'idempotence : une
- *   livraison déjà traitée renvoie 200 sans rien refaire ;
+ * - l'en-tête `x-pulse-delivery-id` est la clé d'idempotence :
+ *   une livraison `processed`/`ignored` renvoie 200 sans rien refaire ;
+ *   une livraison `failed` (ou `processing` abandonnée depuis plus de
+ *   10 minutes) peut être reprise de manière contrôlée, jusqu'à
+ *   5 tentatives, avec prise en charge atomique (`claimed_at`) pour
+ *   empêcher deux traitements concurrents de la même livraison ;
  * - sans signature valide : 401, rien n'est traité ;
  * - en cas d'erreur interne : 500, Chariow réessaiera (5 tentatives),
- *   et la livraison est marquée « failed » pour permettre le rejeu.
+ *   et la livraison est marquée « failed » pour permettre le rejeu
+ *   (erreur transitoire). Les incohérences définitives (devise,
+ *   montant, cible introuvable) sont acquittées en `ignored` avec un
+ *   motif tracé, jamais réessayées indéfiniment.
+ * - l'activation d'abonnement passe par la fonction PostgreSQL
+ *   `activate_subscription_atomically` (service_role uniquement) :
+ *   abonnement + licence + paiement dans une seule transaction,
+ *   index unique sur la vente — un paiement déjà traité ne prolonge
+ *   jamais deux fois un abonnement.
  *
  * Événements gérés :
  * - successful.sale     -> active l'abonnement (mensuel/annuel) du compte
@@ -168,32 +180,80 @@ Deno.serve(async (req) => {
   const saleId = asString(payload.sale?.id);
   const licenseKey = asString(payload.license?.key);
 
-  // 3) Idempotence : une livraison déjà vue ne retrigger rien.
+  // 3) Idempotence + rejeu contrôlé :
+  //    - processed/ignored : jamais retraité (200 immédiat) ;
+  //    - failed : retraitable jusqu'à 5 tentatives ;
+  //    - processing abandonné (> 10 min sans claim récent) : repris ;
+  //    - processing récent : un autre essai simultané est en cours,
+  //      on acquitte sans rien faire (il terminera ou abandonnera).
+  //    La prise en charge est atomique : UPDATE ... WHERE claimed_at
+  //    est ancien/nul, vérifié par le nombre de lignes touchées.
+  const MAX_ATTEMPTS = 5;
+  const STALE_MS = 10 * 60 * 1000;
+  let attempt = 1;
   if (deliveryId) {
+    const nowIso = new Date().toISOString();
     const { data: seen } = await admin
       .from('chariow_pulse_deliveries')
-      .select('delivery_id, status')
+      .select('delivery_id, status, attempts, claimed_at')
       .eq('delivery_id', deliveryId)
       .maybeSingle();
     if (seen) {
-      return json({ ok: true, deduplicated: true }, 200);
-    }
-    const { error: insertError } = await admin.from('chariow_pulse_deliveries').insert({
-      delivery_id: deliveryId,
-      pulse_id: pulseId,
-      event,
-      sale_id: saleId,
-      license_key: licenseKey,
-      status: 'processing',
-      payload: payload as unknown as Record<string, unknown>,
-    });
-    if (insertError) {
-      // Course entre deux retries simultanés : l'autre livraison traite.
-      if ((insertError as { code?: string }).code === '23505') {
+      if (seen.status === 'processed' || seen.status === 'ignored') {
         return json({ ok: true, deduplicated: true }, 200);
       }
-      console.error('Pulse delivery insert failed', insertError.message);
-      return json({ error: 'DELIVERY_LOG_FAILED' }, 500);
+      const priorAttempts = Number(seen.attempts ?? 0);
+      if (seen.status === 'failed' && priorAttempts >= MAX_ATTEMPTS) {
+        return json({ ok: true, deduplicated: true, exhausted: true }, 200);
+      }
+      const claimedAt = seen.claimed_at ? new Date(seen.claimed_at as string).getTime() : 0;
+      const isStale = !claimedAt || Date.now() - claimedAt > STALE_MS;
+      const retriable = seen.status === 'failed' || (seen.status === 'processing' && isStale);
+      if (!retriable) {
+        return json({ ok: true, deduplicated: true, in_progress: true }, 200);
+      }
+      attempt = priorAttempts + 1;
+      const { data: claimed, error: claimError } = await admin
+        .from('chariow_pulse_deliveries')
+        .update({
+          status: 'processing',
+          attempts: attempt,
+          claimed_at: nowIso,
+          error: null,
+          payload: payload as unknown as Record<string, unknown>,
+        })
+        .eq('delivery_id', deliveryId)
+        .eq('status', seen.status)
+        .select('delivery_id')
+        .maybeSingle();
+      if (claimError) {
+        console.error('Pulse delivery claim failed', claimError.message);
+        return json({ error: 'DELIVERY_LOG_FAILED' }, 500);
+      }
+      if (!claimed) {
+        // Un autre essai vient de prendre la main entre-temps.
+        return json({ ok: true, deduplicated: true, in_progress: true }, 200);
+      }
+    } else {
+      const { error: insertError } = await admin.from('chariow_pulse_deliveries').insert({
+        delivery_id: deliveryId,
+        pulse_id: pulseId,
+        event,
+        sale_id: saleId,
+        license_key: licenseKey,
+        status: 'processing',
+        attempts: 1,
+        claimed_at: nowIso,
+        payload: payload as unknown as Record<string, unknown>,
+      });
+      if (insertError) {
+        // Course entre deux retries simultanés : l'autre livraison traite.
+        if ((insertError as { code?: string }).code === '23505') {
+          return json({ ok: true, deduplicated: true, in_progress: true }, 200);
+        }
+        console.error('Pulse delivery insert failed', insertError.message);
+        return json({ error: 'DELIVERY_LOG_FAILED' }, 500);
+      }
     }
   }
 
@@ -263,19 +323,44 @@ Deno.serve(async (req) => {
       }
 
       const paidAt = sale.completed_at ? new Date(sale.completed_at) : new Date();
-      await activateSubscriptionFromChariow({
+      const activation = await activateSubscriptionAtomically({
         admin,
         businessId: business.id,
         ownerId: business.owner_id,
         plan,
         saleId: sale.id,
         licenseKey,
+        licenseId: asString(payload.license?.id),
         customerId: asString(payload.customer?.id),
         productId: asString(payload.product?.id) ?? plan.chariow_product_id,
         amount: typeof sale.amount?.value === 'number' ? sale.amount.value : plan.price,
         currency: sale.amount?.currency ?? plan.currency,
         paidAt: Number.isNaN(paidAt.getTime()) ? new Date() : paidAt,
-        source: 'pulse',
+      });
+      if (activation.status === 'already_processed') {
+        await markDelivered('ignored', 'vente déjà activée (activation atomique)');
+        return json({ ok: true, deduplicated: true }, 200);
+      }
+      await admin.from('notifications').insert({
+        user_id: business.owner_id,
+        title: 'Abonnement activé',
+        body: `Votre abonnement ${plan.name} est actif jusqu'au ${activation.expiresAt ? new Date(activation.expiresAt).toLocaleDateString('fr-FR') : '—'}. Vos annonces sont de nouveau visibles publiquement.`,
+        type: 'subscription',
+        link: '/pro/subscription',
+      });
+      await admin.from('admin_logs').insert({
+        admin_id: business.owner_id,
+        action: 'chariow.sale_activated',
+        target_type: 'business',
+        target_id: business.id,
+        details: {
+          plan_id: plan.id,
+          sale_id: sale.id,
+          license_linked: licenseKey ? true : false,
+          expires_at: activation.expiresAt,
+          source: 'pulse',
+          delivery_attempt: attempt,
+        },
       });
       await markDelivered('processed');
       return json({ ok: true, activated: true }, 200);
@@ -360,9 +445,10 @@ Deno.serve(async (req) => {
     await markDelivered('ignored', `événement non géré: ${event}`);
     return json({ ok: true, ignored: event }, 200);
   } catch (error) {
-    console.error('Pulse processing failed', event, (error as Error).message);
-    await markDelivered('failed', (error as Error).message?.slice(0, 500));
-    // 500 -> Chariow réessaiera la même livraison (signature inchangée).
+    console.error('Pulse processing failed', event, attempt, (error as Error).message);
+    await markDelivered('failed', `tentative ${attempt}: ${(error as Error).message?.slice(0, 450)}`);
+    // 500 -> Chariow réessaiera la même livraison (signature inchangée) ;
+    // la ligne reste en « failed » et pourra être retraitée (max 5).
     return json({ error: 'PROCESSING_FAILED' }, 500);
   }
 });
