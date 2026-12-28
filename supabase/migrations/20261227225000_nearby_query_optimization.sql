@@ -46,4 +46,3 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.fetch_nearby_public_listings(double precision, double precision, double precision, public.account_type, text, text, integer)
   TO anon, authenticated;
-***

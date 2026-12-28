@@ -27,4 +27,3 @@ GRANT EXECUTE ON FUNCTION public.refresh_subscription_statuses() TO authenticate
 -- filtered here so it cannot enumerate unrelated/expired/suspended accounts.
 -- Ancienne vue public_profiles supprimee : voir 20261227120000_public_profile_and_listing_country_hardening.sql (projection RLS).
 
-GRANT SELECT ON public.public_profiles TO anon, authenticated;

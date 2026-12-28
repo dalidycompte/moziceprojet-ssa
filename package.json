@@ -10,10 +10,10 @@
     "test:visibility": "node scripts/test-public-listing-visibility.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.4",
+    "@capacitor/android": "7.6.11",
     "@capacitor/app": "7.1.0",
     "@capacitor/camera": "7.0.5",
-    "@capacitor/core": "7.4.4",
+    "@capacitor/core": "7.6.11",
     "@capacitor/geolocation": "7.1.8",
     "@capacitor/push-notifications": "7.0.6",
     "@hookform/resolvers": "^5.2.2",
@@ -47,7 +47,7 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@sentry/react": "9.47.1",
     "@supabase/supabase-js": "2.103.1",
-    "axios": "^1.13.1",
+    "axios": "^1.23.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -79,7 +79,7 @@
     "tailwindcss-intersect": "^2.2.0",
     "vaul": "^1.1.2",
     "video-react": "^0.16.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",

@@ -109,7 +109,7 @@ export function PublicLayout() {
             <BrandLogo className="h-7 md:h-8" />
           </Link>
 
-          <nav className="ml-2 hidden flex-1 items-center gap-0.5 md:flex">
+          <nav className="ml-2 hidden flex-1 items-center gap-0.5 xl:flex">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.path}
@@ -159,7 +159,7 @@ export function PublicLayout() {
               <CountryFlag code={country.code} name={country.name} className="h-[18px] w-7" />
               <span className="hidden max-w-28 truncate sm:inline">{country.name}</span>
             </Link>
-            <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème" aria-pressed={dark} className="hidden md:inline-flex">
+            <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème" aria-pressed={dark} className="hidden xl:inline-flex">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
 
@@ -172,7 +172,7 @@ export function PublicLayout() {
                         {initials(profile?.first_name, profile?.last_name)}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden max-w-28 truncate text-sm font-medium md:inline">
+                    <span className="hidden max-w-28 truncate text-sm font-medium xl:inline">
                       {profile?.first_name ?? 'Mon compte'}
                     </span>
                   </Button>
@@ -207,10 +207,10 @@ export function PublicLayout() {
               </DropdownMenu>
             ) : (
               <>
-                <Button variant="ghost" asChild className="hidden px-2 text-xs md:inline-flex">
+                <Button variant="ghost" asChild className="hidden px-2 text-xs xl:inline-flex">
                   <Link to="/login">Connexion</Link>
                 </Button>
-                <Button asChild className="hidden whitespace-nowrap px-2.5 text-xs md:inline-flex">
+                <Button asChild className="hidden whitespace-nowrap px-2.5 text-xs xl:inline-flex">
                   <Link to="/register">Inscription professionnelle</Link>
                 </Button>
               </>
@@ -218,7 +218,7 @@ export function PublicLayout() {
 
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Ouvrir le menu">
+                <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ouvrir le menu">
                   {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                 </Button>
               </SheetTrigger>

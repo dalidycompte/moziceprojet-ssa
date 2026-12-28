@@ -329,7 +329,7 @@ export default function BusinessPage() {
               )}
               {business.maps_url && (
                 <Button asChild variant="outline" className="min-h-12 w-full gap-2">
-                  <a href={business.maps_url} target="_blank" rel="noopener noreferrer">
+                  <a href={/^https?:\/\//i.test(business.maps_url) ? business.maps_url : undefined} target="_blank" rel="noopener noreferrer">
                     <MapPin className="h-4 w-4" />
                     Voir sur Google Maps
                   </a>

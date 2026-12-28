@@ -31,6 +31,7 @@ export const routes: RouteConfig[] = [
   { name: 'Connexion', path: '/login', public: true },
   { name: 'Inscription professionnelle', path: '/register', public: true },
   { name: 'Mot de passe oublié', path: '/forgot-password', public: true },
+  { name: 'Nouveau mot de passe', path: '/reset-password', public: true },
   { name: "Vue d'ensemble", path: '/pro' },
   { name: 'Profil professionnel', path: '/pro/profile' },
   { name: 'Mes annonces', path: '/pro/listings' },

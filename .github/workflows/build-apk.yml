@@ -6,9 +6,8 @@ name: Générer l'APK Android (automatique)
 # du site via Supabase (platform_settings.app_download_url).
 #
 # Sécurité :
-# - Aucun secret Supabase n'est requis : la mise à jour du bouton de
-#   téléchargement utilise la clé publishable (publique, protégée par RLS)
-#   avec la politique dédiée « CI update app download settings ».
+# - La mise à jour du bouton de téléchargement exige le secret
+#   SUPABASE_SERVICE_ROLE_KEY ; la clé publique n'a aucun droit d'écriture.
 # - L'APK et l'AAB sont signés avec la clé Play Store du projet
 #   (secret GitHub ANDROID_KEYSTORE_BASE64 + mot de passe + alias).
 #   C'est la même clé que celle utilisée pour le Play Store : les
@@ -193,7 +192,7 @@ jobs:
       - name: Mettre à jour le bouton de téléchargement du site (Supabase)
         env:
           SUPABASE_URL: https://quvckpanhylwkrjilkoi.supabase.co
-          SUPABASE_ANON_KEY: sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -201,7 +200,10 @@ jobs:
           import json, os, urllib.request
 
           base = os.environ["SUPABASE_URL"].rstrip("/")
-          key = os.environ["SUPABASE_ANON_KEY"]
+          key = os.environ.get("SUPABASE_SERVICE_KEY", "")
+          if not key:
+              print("::warning::Secret SUPABASE_SERVICE_ROLE_KEY absent : bouton de téléchargement non mis à jour.")
+              raise SystemExit(0)
           version = os.environ["VERSION_NAME"]
           tag = os.environ["TAG"]
           repo = os.environ["GITHUB_REPOSITORY"]
