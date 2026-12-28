@@ -1240,7 +1240,7 @@ export default function ProListingFormPage() {
                       <li key={dish.id ?? `draft-${index}`} className="flex items-center gap-3 p-3">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
                           {dish.imageUrl ? (
-                            <img src={dish.imageUrl} alt="" className="h-full w-full object-cover" />
+                            <img loading="lazy" decoding="async" src={dish.imageUrl} alt="" className="h-full w-full object-cover" />
                           ) : (
                             <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
                           )}

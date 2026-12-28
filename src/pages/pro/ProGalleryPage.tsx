@@ -229,7 +229,7 @@ export default function ProGalleryPage() {
                   {listingImages.map((image, index) => (
                     <div key={image.id} className="min-w-0 space-y-2">
                       <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-border bg-muted">
-                        <img src={image.url} alt={`Photo ${index + 1} de ${listing.title}`} className="h-full w-full object-cover" />
+                        <img loading="lazy" decoding="async" src={image.url} alt={`Photo ${index + 1} de ${listing.title}`} className="h-full w-full object-cover" />
                         {index === 0 && (
                           <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-card/90 px-1.5 py-0.5 text-[10px] font-medium">
                             <Star className="h-2.5 w-2.5 text-primary" />

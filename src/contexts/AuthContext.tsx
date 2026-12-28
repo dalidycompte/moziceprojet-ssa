@@ -64,12 +64,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-async function hashSecret(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value.trim().toLowerCase());
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -203,11 +197,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Ce nom d'utilisateur est déjà utilisé.");
       }
 
-      const [answerHash, phraseHash] = await Promise.all([
-        hashSecret(payload.secretAnswer),
-        hashSecret(payload.secretPhrase),
-      ]);
-
       const { data, error } = await supabase.auth.signUp({
         email,
         password: payload.password,
@@ -254,11 +243,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             phone: payload.phone,
             country_code: payload.countryCode,
             secret_question: payload.secretQuestion,
-            secret_answer_hash: answerHash,
-            secret_phrase_hash: phraseHash,
           })
           .eq('id', userId);
         if (profileError) console.error('Profile completion failed', profileError.message);
+
+        // Dérivation côté serveur (bcrypt salé) : le navigateur n'envoie
+        // jamais d'empreinte et ne la reçoit jamais.
+        const { error: secretError } = await supabase.rpc('set_security_secrets' as never, {
+          p_answer: payload.secretAnswer,
+          p_phrase: payload.secretPhrase,
+        } as never);
+        if (secretError) console.error('Security secrets registration failed', secretError.message);
       }
 
       return { error: null };

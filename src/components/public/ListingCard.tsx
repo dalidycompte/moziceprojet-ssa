@@ -58,12 +58,11 @@ export function ListingCard({ listing, isFavorite, onToggleFavorite, className }
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
         <Link to={`/listing/${listing.id}`} onClick={trackClick} className="block h-full w-full">
           {listing.image_url ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={listing.image_url}
               alt={listing.title}
               width={640}
               height={480}
-              loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
           ) : (

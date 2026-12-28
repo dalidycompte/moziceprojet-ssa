@@ -250,7 +250,7 @@ export default function ProListingsPage() {
                         <td className="whitespace-nowrap px-4 py-3">
                           <div className="flex h-11 w-14 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
                             {cover ? (
-                              <img src={cover} alt="" className="h-full w-full object-cover" />
+                              <img loading="lazy" decoding="async" src={cover} alt="" className="h-full w-full object-cover" />
                             ) : (
                               <ImageOff className="h-4 w-4 text-muted-foreground" />
                             )}

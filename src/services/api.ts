@@ -389,9 +389,16 @@ export async function fetchListingsByIds(ids: string[]): Promise<ListingCardData
 /* ------------------------------------------------------------------ */
 
 export async function fetchProfile(userId: string): Promise<Profile | null> {
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  // Sélection explicite : les empreintes secrètes ne transitent jamais côté client.
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(
+      'id, email, phone, first_name, last_name, username, city, role, account_type, secret_question, avatar_url, is_suspended, created_at, updated_at, suspended_at, suspension_reason, banned_at, ban_reason, country_code',
+    )
+    .eq('id', userId)
+    .maybeSingle();
   if (error) throw error;
-  return data;
+  return data ? { ...data, secret_answer_hash: null, secret_phrase_hash: null } : null;
 }
 
 export async function updateProfile(userId: string, patch: Partial<Profile>): Promise<void> {
@@ -660,7 +667,16 @@ export async function startConversation(input: {
 }
 
 export async function markConversationRead(conversationId: string): Promise<void> {
-  const { error } = await supabase.from('messages').update({ is_read: true }).eq('conversation_id', conversationId).eq('is_read', false);
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData.user?.id;
+  if (!userId) return;
+  // Seuls les messages reçus (non émis par l'utilisateur) passent en lus.
+  const { error } = await supabase
+    .from('messages')
+    .update({ is_read: true })
+    .eq('conversation_id', conversationId)
+    .eq('is_read', false)
+    .neq('sender_id', userId);
   if (error) throw error;
 }
 

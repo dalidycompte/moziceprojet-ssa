@@ -528,11 +528,10 @@ export default function AdminListingsPage() {
                             <tr key={listing.id} className="border-b border-border last:border-0">
                               <td className="whitespace-nowrap px-4 py-2">
                                 {listing.image_url ? (
-                                  <img
+                                  <img loading="lazy" decoding="async"
                                     src={listing.image_url}
                                     alt=""
                                     className="h-10 w-14 rounded-md border border-border object-cover"
-                                    loading="lazy"
                                   />
                                 ) : (
                                   <span className="flex h-10 w-14 items-center justify-center rounded-md border border-dashed border-border bg-muted text-muted-foreground">

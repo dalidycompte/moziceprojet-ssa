@@ -74,7 +74,7 @@ export function ImageUploader({ userId, images, onChange, max = 8, className }: 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {images.map((url, index) => (
           <div key={`${url}-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-md border border-border bg-muted">
-            <img src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
             <Button
               type="button"
               variant="ghost"

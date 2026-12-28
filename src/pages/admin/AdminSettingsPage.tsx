@@ -681,7 +681,7 @@ export default function AdminSettingsPage() {
                       <Label htmlFor={field.key}>{field.label}</Label>
                       <p className="text-xs text-muted-foreground">{field.description}</p>
                       <div className="aspect-video overflow-hidden rounded-md bg-muted">
-                        {preview ? <img src={preview} alt={field.label} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Aucune image configurée</div>}
+                        {preview ? <img loading="lazy" decoding="async" src={preview} alt={field.label} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Aucune image configurée</div>}
                       </div>
                       <Input id={field.key} type="file" accept="image/*" onChange={(event) => setInfoFiles((files) => ({ ...files, [field.key]: event.target.files?.[0] }))} />
                       {file ? <p className="text-xs text-muted-foreground">Fichier sélectionné : {file.name}</p> : null}

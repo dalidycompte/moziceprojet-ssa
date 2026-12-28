@@ -244,6 +244,24 @@ Deno.serve(async (req) => {
         return json({ ok: true, ignored: 'unresolved_target' }, 200);
       }
 
+      // Défense en profondeur : même signée, une vente ne doit activer la
+      // formule que si la devise correspond et que le montant couvre le prix
+      // de la formule (tolérance d'arrondi d'une unité). Écart = ignoré et
+      // tracé dans chariow_pulse_deliveries, jamais d'activation aveugle.
+      const saleCurrency = sale.amount?.currency?.trim().toUpperCase();
+      const planCurrency = plan.currency?.trim().toUpperCase();
+      if (saleCurrency && planCurrency && saleCurrency !== planCurrency) {
+        console.error('successful.sale devise incohérente', { saleId: sale.id, saleCurrency, planCurrency });
+        await markDelivered('ignored', 'devise de vente incohérente avec la formule');
+        return json({ ok: true, ignored: 'currency_mismatch' }, 200);
+      }
+      const saleAmount = typeof sale.amount?.value === 'number' ? sale.amount.value : null;
+      if (saleAmount !== null && Number(plan.price) > 0 && saleAmount < Number(plan.price) - 1) {
+        console.error('successful.sale montant insuffisant', { saleId: sale.id, saleAmount, planPrice: plan.price });
+        await markDelivered('ignored', 'montant de vente inférieur au prix de la formule');
+        return json({ ok: true, ignored: 'amount_mismatch' }, 200);
+      }
+
       const paidAt = sale.completed_at ? new Date(sale.completed_at) : new Date();
       await activateSubscriptionFromChariow({
         admin,
@@ -331,7 +349,8 @@ Deno.serve(async (req) => {
           });
         }
       } else {
-        console.error('Événement licence non rattaché', { event, licenseKey: lic.key });
+        // Ne jamais journaliser la clé de licence en clair.
+        console.error('Événement licence non rattaché', { event, licenseId: asString(lic.id) });
       }
       await markDelivered(business ? 'processed' : 'ignored', business ? undefined : 'établissement introuvable');
       return json({ ok: true }, 200);

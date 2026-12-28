@@ -148,7 +148,7 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/40 bg-white/15 text-sm font-semibold text-white">
               {video.business_logo ? (
-                <img src={video.business_logo} alt="" className="h-full w-full object-cover" />
+                <img loading="lazy" decoding="async" src={video.business_logo} alt="" className="h-full w-full object-cover" />
               ) : (
                 (video.business_name ?? 'M').slice(0, 1).toUpperCase()
               )}

@@ -327,7 +327,7 @@ export default function ProMessagesPage() {
                             )}
                           >
                             {message.image_url && (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={message.image_url}
                                 alt="Pièce jointe"
                                 className="mb-2 max-h-56 w-full rounded-md object-cover"

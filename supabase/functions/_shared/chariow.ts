@@ -425,7 +425,9 @@ export async function activateSubscriptionFromChariow(args: {
     details: {
       plan_id: plan.id,
       sale_id: args.saleId ?? null,
-      license_key: args.licenseKey ?? null,
+      // La clé de licence reste dans user_licenses (accès propriétaire/admin),
+      // jamais en clair dans les journaux d'administration.
+      license_linked: args.licenseKey ? true : false,
       expires_at: expiresAt.toISOString(),
       source: args.source,
     },
