@@ -98,10 +98,20 @@ export function whatsappLink(phone: string | null | undefined, message?: string)
   return `https://wa.me/${digits}${text}`;
 }
 
-const MAPS_KEY = 'AIzaSyB_LJOYJL-84SMuxNB7LtRGhxEQLjswvy0';
+/**
+ * Clé Google Maps Embed : lue depuis la variable de build publique
+ * `VITE_GOOGLE_MAPS_API_KEY` (jamais codée en dur dans le dépôt).
+ * L'ancienne clé codée en dur a été exposée dans l'historique Git :
+ * elle doit être régénérée et restreinte aux référents HTTP du site
+ * dans Google Cloud Console, puis la nouvelle valeur définie comme
+ * secret/variable du workflow de déploiement. Sans clé configurée,
+ * les cartes intégrées ne s'affichent pas (le reste du site fonctionne).
+ */
+const MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
 
 export function mapsEmbedUrl(lat: number | null, lng: number | null, query?: string | null): string {
   const key = MAPS_KEY;
+  if (!key) return '';
   if (lat !== null && lng !== null) {
     return `https://www.google.com/maps/embed/v1/place?key=${key}&q=${lat},${lng}&language=fr&region=cn&zoom=15`;
   }
@@ -133,6 +143,7 @@ export function mapsDirectionsEmbedUrl(
   origin: { lat: number; lng: number } | string,
   destination: { lat: number | null; lng: number | null; query: string },
 ): string {
+  if (!MAPS_KEY) return '';
   const originParam = typeof origin === 'string' ? origin : `${origin.lat},${origin.lng}`;
   const destinationParam =
     destination.lat !== null && destination.lng !== null

@@ -239,7 +239,21 @@ jobs:
             echo "Aucun changement de version à committer."
           else
             git commit -m "chore: publier la version Android ${{ steps.version.outputs.version_name }} [skip ci]"
-            git push origin HEAD:main
+            # La branche distante a pu avancer pendant le build (autre
+            # push, autre workflow) : on rebase proprement avant de
+            # pousser. Jamais de force-push susceptible d'écraser un
+            # travail existant ; en cas de conflit, on abandonne ce
+            # commit d'incrément (la release publiée reste valide).
+            if ! git push origin HEAD:main; then
+              echo "::warning::Push refusé (divergence probable) : tentative de rebase propre."
+              git fetch origin main
+              if git rebase origin/main; then
+                git push origin HEAD:main || echo "::warning::Push toujours refusé après rebase : incrément de version non commité (aucune perte, la release existe déjà)."
+              else
+                git rebase --abort
+                echo "::warning::Conflit lors du rebase : commit d'incrément abandonné sans force-push."
+              fi
+            fi
           fi
 
       - name: Résumé

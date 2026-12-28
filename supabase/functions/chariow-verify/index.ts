@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { json, preflight } from '../_shared/cors.ts';
 import {
-  activateSubscriptionFromChariow,
+  activateSubscriptionAtomically,
   createAdminClient,
   getChariowApiKey,
   getChariowLicense,
@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
       ? licenseExpiry
       : addPeriod(now, plan.billing_period);
 
-  const result = await activateSubscriptionFromChariow({
+  const result = await activateSubscriptionAtomically({
     admin,
     businessId: business.id,
     ownerId: user.id,
@@ -212,13 +212,12 @@ Deno.serve(async (req) => {
     currency: plan.currency,
     paidAt: now,
     expiresAt,
-    source: 'license_verify',
   });
 
   return json({
     status: 'active',
     planName: plan.name,
-    expiresAt: result.expiresAt.toISOString(),
+    expiresAt: result.expiresAt ?? expiresAt.toISOString(),
     subscriptionId: result.subscriptionId,
   });
 });

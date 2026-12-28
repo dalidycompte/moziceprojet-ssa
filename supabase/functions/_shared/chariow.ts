@@ -441,3 +441,51 @@ export async function activateSubscriptionFromChariow(args: {
     licenseKey: args.licenseKey ?? null,
   };
 }
+
+/**
+ * Activation atomique côté PostgreSQL (fonction
+ * `activate_subscription_atomically`, réservée à service_role) :
+ * abonnement + licence + paiement dans une seule transaction, avec
+ * verrou de ligne sur l'abonnement et index unique sur la vente.
+ * Utilisée par le webhook Pulse : si la vente a déjà été traitée,
+ * la fonction renvoie `already_processed` sans rien prolonger.
+ */
+export async function activateSubscriptionAtomically(args: {
+  admin: AdminClient;
+  businessId: string;
+  ownerId: string;
+  plan: MozicePlan;
+  saleId?: string | null;
+  licenseKey?: string | null;
+  licenseId?: string | null;
+  customerId?: string | null;
+  productId?: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  paidAt?: Date;
+  expiresAt?: Date | null;
+}): Promise<{ status: 'activated' | 'already_processed'; expiresAt: string | null }> {
+  const { data, error } = await args.admin.rpc('activate_subscription_atomically', {
+    p_business_id: args.businessId,
+    p_owner_id: args.ownerId,
+    p_plan_id: args.plan.id,
+    p_billing_period: args.plan.billing_period,
+    p_sale_id: args.saleId ?? null,
+    p_license_key: args.licenseKey ?? null,
+    p_license_id: args.licenseId ?? null,
+    p_customer_id: args.customerId ?? null,
+    p_product_id: args.productId ?? args.plan.chariow_product_id,
+    p_amount: args.amount ?? args.plan.price,
+    p_currency: args.currency ?? args.plan.currency,
+    p_paid_at: args.paidAt?.toISOString() ?? null,
+    p_expires_at: args.expiresAt?.toISOString() ?? null,
+  });
+  if (error) throw new Error(`ATOMIC_ACTIVATION_FAILED: ${error.message}`);
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { status?: string; expires_at?: string | null }
+    | null;
+  return {
+    status: row?.status === 'already_processed' ? 'already_processed' : 'activated',
+    expiresAt: row?.expires_at ?? null,
+  };
+}

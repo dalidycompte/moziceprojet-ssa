@@ -58,6 +58,11 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (payload: SignUpPayload) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  completeSecuritySetup: (input: {
+    question: string;
+    answer: string;
+    phrase: string;
+  }) => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
 }
@@ -242,18 +247,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .update({
             phone: payload.phone,
             country_code: payload.countryCode,
-            secret_question: payload.secretQuestion,
           })
           .eq('id', userId);
         if (profileError) console.error('Profile completion failed', profileError.message);
 
-        // Dérivation côté serveur (bcrypt salé) : le navigateur n'envoie
-        // jamais d'empreinte et ne la reçoit jamais.
-        const { error: secretError } = await supabase.rpc('set_security_secrets' as never, {
+        // Question + réponses secrètes enregistrées en une seule
+        // transaction serveur (bcrypt salé, coût 12) : le navigateur
+        // n'envoie jamais d'empreinte et ne la reçoit jamais.
+        // Si cet enregistrement échoue, l'inscription n'est PAS
+        // confirmée : l'utilisateur peut réessayer immédiatement
+        // (le compte existe déjà, on ne le recrée pas) via
+        // completeSecuritySetup, sans compte partiellement configuré.
+        const { error: secretError } = await supabase.rpc('complete_signup_secrets' as never, {
+          p_question: payload.secretQuestion,
           p_answer: payload.secretAnswer,
           p_phrase: payload.secretPhrase,
         } as never);
-        if (secretError) console.error('Security secrets registration failed', secretError.message);
+        if (secretError) {
+          throw new Error(
+            `Votre compte a été créé, mais vos informations de sécurité n'ont pas pu être enregistrées (${secretError.message}). ` +
+              `Reconnectez-vous avec votre e-mail et votre mot de passe, puis terminez la configuration de sécurité depuis votre espace.`,
+          );
+        }
       }
 
       return { error: null };
@@ -261,6 +276,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: error as Error };
     }
   }, []);
+
+  /**
+   * Reprise sécurisée : termine l'enregistrement des informations de
+   * sécurité pour un compte déjà créé (par exemple si l'étape a
+   * échoué pendant l'inscription). Aucun secret n'est journalisé.
+   */
+  const completeSecuritySetup = useCallback(
+    async (input: { question: string; answer: string; phrase: string }) => {
+      try {
+        const { error } = await supabase.rpc('complete_signup_secrets' as never, {
+          p_question: input.question,
+          p_answer: input.answer,
+          p_phrase: input.phrase,
+        } as never);
+        if (error) throw error;
+        return { error: null };
+      } catch (error) {
+        return { error: error as Error };
+      }
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -292,6 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signIn,
     signUp,
     signOut,
+    completeSecuritySetup,
     refreshProfile,
     resetPassword,
   };
