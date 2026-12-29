@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   Copy,
+  Eye,
   Facebook,
   Heart,
   MapPin,
@@ -20,8 +21,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CATEGORY_LABEL } from '@/lib/constants';
+import { formatPublicationDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { trackVideoShare } from '@/services/api';
+import { trackListingView, trackVideoShare } from '@/services/api';
 import type { VideoFeedItem } from '@/types/types';
 
 interface VideoCardProps {
@@ -38,6 +40,7 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [ready, setReady] = useState(false);
+  const [viewsCount, setViewsCount] = useState(video.listing_views_count);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -54,6 +57,10 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
       element.currentTime = 0;
     }
   }, [active]);
+
+  useEffect(() => {
+    setViewsCount(video.listing_views_count);
+  }, [video.listing_id, video.listing_views_count]);
 
   const listingUrl = `${window.location.origin}${import.meta.env.BASE_URL}listing/${video.listing_id}`;
   const shareText = video.caption ?? video.listing_title;
@@ -107,6 +114,11 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
         muted={muted}
         preload="metadata"
         onLoadedData={() => setReady(true)}
+        onPlay={() => {
+          void trackListingView(video.listing_id).then((count) => {
+            if (count !== null) setViewsCount(count);
+          });
+        }}
         onClick={() => {
           const element = videoRef.current;
           if (!element) return;
@@ -162,6 +174,10 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
                 <span className="truncate">
                   {[video.listing_city, CATEGORY_LABEL[video.listing_category]].filter(Boolean).join(' · ')}
                 </span>
+              </span>
+              <span className="mt-1 flex items-center gap-1 text-[11px] text-white/70">
+                <Eye className="h-3 w-3" /> {viewsCount} vues
+                {formatPublicationDate(video.listing_published_at) && ` · Publiée le ${formatPublicationDate(video.listing_published_at)}`}
               </span>
             </span>
           </button>

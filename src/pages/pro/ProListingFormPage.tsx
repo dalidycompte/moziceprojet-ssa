@@ -35,9 +35,10 @@ import {
   HOTEL_AMENITY_OPTIONS,
   HOTEL_SERVICE_OPTIONS,
 } from '@/lib/constants';
-import { generateListingDescription } from '@/lib/description-generator';
-import { cn } from '@/lib/utils';
 import { getLocalCurrency } from '@/lib/countries';
+import { generateListingDescription } from '@/lib/description-generator';
+import { parseAgencyFee } from '@/lib/parse-agency-fee';
+import { cn } from '@/lib/utils';
 import {
   createDish,
   createListing,
@@ -508,6 +509,9 @@ export default function ProListingFormPage() {
       if (toNumber(form.priceMonth) === null || toNumber(form.priceMonth)! < 0) nextErrors.priceMonth = 'Indiquez un loyer mensuel valide.';
       if (toInt(form.bedrooms) === null || toInt(form.bedrooms)! < 0) nextErrors.bedrooms = 'Choisissez le nombre de chambres.';
       if (toInt(form.bathrooms) === null || toInt(form.bathrooms)! < 0) nextErrors.bathrooms = 'Choisissez le nombre de douches.';
+      if (form.agencyFee.trim() && parseAgencyFee(form.agencyFee) === null) {
+        nextErrors.agencyFee = 'Saisissez un montant valide, en chiffres ou en toutes lettres (ex. 50 000 FCFA ou cinquante mille FCFA).';
+      }
     }
     if (!isSimpleApartment && (!form.latitude.trim() || !form.longitude.trim())) {
       nextErrors.location = 'Capturez la position de votre établissement avant de publier.';
@@ -577,7 +581,7 @@ export default function ProListingFormPage() {
         bathrooms: isLodging ? toInt(form.bathrooms) : null,
         living_rooms: isSimpleApartment ? toInt(form.livingRooms) : null,
         deposit_months: isSimpleApartment ? toInt(form.depositMonths) : null,
-        agency_fee: isSimpleApartment ? toNumber(form.agencyFee) : null,
+        agency_fee: isSimpleApartment ? parseAgencyFee(form.agencyFee) : null,
         apartment_variant: isLodging ? (form.apartmentVariant || (form.category === 'hotel' ? 'residential' : null)) : null,
         simple_property_type: isSimpleApartment ? form.simplePropertyType || null : null,
         restaurant_variant: isRestaurant ? (form.restaurantVariant || 'restaurant') : null,
@@ -1119,7 +1123,7 @@ export default function ProListingFormPage() {
                     <div className="min-w-0 space-y-2"><Label htmlFor="listing-bathrooms">Douches *</Label><Select value={form.bathrooms} onValueChange={(value) => update('bathrooms', value)}><SelectTrigger id="listing-bathrooms"><SelectValue placeholder="Choisir un nombre" /></SelectTrigger><SelectContent>{COUNT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>{errors.bathrooms && <p className="text-xs text-destructive">{errors.bathrooms}</p>}</div>
                     <div className="min-w-0 space-y-2"><Label htmlFor="listing-deposit-months">Caution mensuelle *</Label><Select value={form.depositMonths} onValueChange={(value) => update('depositMonths', value)}><SelectTrigger id="listing-deposit-months"><SelectValue placeholder="1 à 10 mois" /></SelectTrigger><SelectContent>{DEPOSIT_OPTIONS.map((value) => <SelectItem key={value} value={value}>{value} mois</SelectItem>)}</SelectContent></Select>{errors.depositMonths && <p className="text-xs text-destructive">{errors.depositMonths}</p>}</div>
                     <div className="min-w-0 space-y-2"><Label htmlFor="listing-price-month">Loyer mensuel *</Label><Input id="listing-price-month" type="number" min="0" step="any" inputMode="decimal" value={form.priceMonth} onChange={(event) => update('priceMonth', event.target.value)} placeholder="Montant" aria-invalid={Boolean(errors.priceMonth)} className={errors.priceMonth ? 'border-destructive' : undefined} />{errors.priceMonth && <p className="text-xs text-destructive">{errors.priceMonth}</p>}</div>
-                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-agency-fee">Frais d’agence <span className="text-muted-foreground">(facultatif)</span></Label><Input id="listing-agency-fee" type="number" min="0" step="any" value={form.agencyFee} onChange={(event) => update('agencyFee', event.target.value)} placeholder="Montant" /></div>
+                    <div className="min-w-0 space-y-2"><Label htmlFor="listing-agency-fee">Frais d’agence <span className="text-muted-foreground">(facultatif)</span></Label><Input id="listing-agency-fee" type="text" inputMode="text" value={form.agencyFee} onChange={(event) => update('agencyFee', event.target.value)} placeholder="50 000 FCFA ou cinquante mille FCFA" aria-invalid={Boolean(errors.agencyFee)} className={errors.agencyFee ? 'border-destructive' : undefined} />{errors.agencyFee && <p className="text-xs text-destructive">{errors.agencyFee}</p>}</div>
                   </>
                 )}
               </div>

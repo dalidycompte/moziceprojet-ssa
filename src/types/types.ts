@@ -69,6 +69,7 @@ export interface ListingCardData {
   vehicle_body_type: string | null;
   rental_availability: string;
   created_at: string;
+  published_at: string | null;
   business_name: string | null;
   image_url: string | null;
 }
@@ -141,6 +142,8 @@ export interface VideoFeedItem {
   listing_title: string;
   listing_category: AccountType;
   listing_city: string | null;
+  listing_published_at: string | null;
+  listing_views_count: number;
   business_name: string | null;
   business_logo: string | null;
 }

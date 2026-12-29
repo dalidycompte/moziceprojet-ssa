@@ -19,6 +19,13 @@ export function formatDate(value: string | null | undefined): string {
   );
 }
 
+export function formatPublicationDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—';
   return new Intl.DateTimeFormat('fr-FR', {

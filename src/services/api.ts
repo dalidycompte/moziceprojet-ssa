@@ -36,7 +36,7 @@ const CARD_COLUMNS = `
   price_hour, price_day, price_night, price_week, price_month, price_sejour, currency,
   rating_avg, reviews_count, views_count, is_verified, is_sponsored,
   bedrooms, bathrooms, living_rooms, apartment_variant, simple_property_type, restaurant_variant, seats, transmission, vehicle_brand, vehicle_model, vehicle_year,
-  fuel_type, vehicle_body_type, rental_availability, created_at,
+  fuel_type, vehicle_body_type, rental_availability, created_at, published_at,
   business_name, image_url
 `;
 
@@ -81,6 +81,7 @@ function toCard(row: RawCard): ListingCardData {
     vehicle_body_type: (row.vehicle_body_type as string) ?? null,
     rental_availability: (row.rental_availability as string) ?? 'available',
     created_at: row.created_at as string,
+    published_at: (row.published_at as string | null) ?? null,
     business_name: (row.business_name as string) ?? null,
     image_url: (row.image_url as string) ?? null,
   };
@@ -261,6 +262,56 @@ export async function fetchListingDetail(id: string): Promise<ListingDetail | nu
     dishes: [...(row.restaurant_dishes ?? [])].sort((a, b) => a.sort_order - b.sort_order),
     reviews: [...(row.reviews ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)),
   };
+}
+
+let fallbackViewVisitorId: string | null = null;
+
+function createViewVisitorId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(bytes);
+  else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function getViewVisitorId(): string {
+  const key = 'mozice-view-visitor-id';
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  try {
+    const stored = window.localStorage.getItem(key);
+    if (stored && uuidPattern.test(stored)) return stored;
+    const id = createViewVisitorId();
+    window.localStorage.setItem(key, id);
+    return id;
+  } catch {
+    try {
+      const stored = window.sessionStorage.getItem(key);
+      if (stored && uuidPattern.test(stored)) return stored;
+      const id = createViewVisitorId();
+      window.sessionStorage.setItem(key, id);
+      return id;
+    } catch {
+      fallbackViewVisitorId ??= createViewVisitorId();
+      return fallbackViewVisitorId;
+    }
+  }
+}
+
+/** Une annonce ne compte qu’une fois par visiteur pendant 30 minutes, toutes sources confondues. */
+export async function trackListingView(listingId: string): Promise<number | null> {
+  if (typeof window === 'undefined') return null;
+  const { data, error } = await supabase.rpc('track_listing_view', {
+    p_listing_id: listingId,
+    p_visitor_id: getViewVisitorId(),
+  });
+  if (error) {
+    console.error('track_listing_view failed', error.message);
+    return null;
+  }
+  return typeof data === 'number' && Number.isFinite(data) ? data : null;
 }
 
 export async function trackListingEvent(listingId: string, eventType: ListingEventType): Promise<void> {
@@ -1365,12 +1416,18 @@ export async function removeStorageImage(url: string): Promise<void> {
 const VIDEO_COLUMNS = `
   id, listing_id, business_id, owner_id, video_url, thumbnail_url, caption,
   like_count, comment_count, share_count, sort_order, created_at,
-  listings!videos_listing_id_fkey!inner(title, category, city, country_code, status),
+  listings!videos_listing_id_fkey!inner(title, category, city, country_code, status, published_at, views_count),
   businesses!videos_business_id_fkey(name, logo_url)
 `;
 
 type RawVideo = Record<string, unknown> & {
-  listings?: { title: string; category: AccountType; city: string | null } | null;
+  listings?: {
+    title: string;
+    category: AccountType;
+    city: string | null;
+    published_at: string | null;
+    views_count: number;
+  } | null;
   businesses?: { name: string; logo_url: string | null } | null;
 };
 
@@ -1391,6 +1448,8 @@ function toVideoFeedItem(row: RawVideo): VideoFeedItem {
     listing_title: row.listings?.title ?? 'Annonce Mozice',
     listing_category: (row.listings?.category ?? 'hotel') as AccountType,
     listing_city: row.listings?.city ?? null,
+    listing_published_at: row.listings?.published_at ?? null,
+    listing_views_count: Number(row.listings?.views_count ?? 0),
     business_name: row.businesses?.name ?? null,
     business_logo: row.businesses?.logo_url ?? null,
   };

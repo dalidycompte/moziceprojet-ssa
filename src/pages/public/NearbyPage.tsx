@@ -1,14 +1,14 @@
-import { ChevronRight, ImageOff, Loader2, LocateFixed, MapPin, MapPinOff, Star } from 'lucide-react';
+import { ChevronRight, Eye, ImageOff, Loader2, LocateFixed, MapPin, MapPinOff, Star } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/common/EmptyState';
-import { useCountryLocation } from '@/contexts/CountryContext';
 import { ListingMap } from '@/components/public/ListingMap';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrency, primaryPrice } from '@/lib/format';
+import { useCountryLocation } from '@/contexts/CountryContext';
+import { formatCurrency, formatPublicationDate, primaryPrice } from '@/lib/format';
 import { fetchCities, fetchNearbyListings, searchListings } from '@/services/api';
 import type { ListingCardData } from '@/types/types';
 
@@ -38,6 +38,7 @@ function distanceKm(from: Coordinates, listing: ListingCardData): number | null 
 
 function ResultRow({ listing, distance }: { listing: ListingCardData; distance: number | null }) {
   const price = primaryPrice(listing);
+  const publicationDate = formatPublicationDate(listing.published_at);
 
   return (
     <Link
@@ -73,6 +74,8 @@ function ResultRow({ listing, distance }: { listing: ListingCardData; distance: 
               <span className="font-normal text-muted-foreground"> {price.unit}</span>
             </span>
           )}
+          <span className="inline-flex items-center gap-1 text-muted-foreground"><Eye className="h-3 w-3" />{listing.views_count} vues</span>
+          {publicationDate && <span className="text-muted-foreground">Publiée le {publicationDate}</span>}
         </div>
       </div>
 

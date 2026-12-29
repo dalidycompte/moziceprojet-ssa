@@ -48,6 +48,7 @@ import {
   directionsUrl,
   formatCurrency,
   formatDate,
+  formatPublicationDate,
   primaryPrice,
   whatsappLink,
 } from '@/lib/format';
@@ -57,7 +58,7 @@ import {
   fetchListingDetail,
   sendAnonymousMessage,
   startConversation,
-  trackListingEvent,
+  trackListingView,
 } from '@/services/api';
 import type { Dish, ListingDetail } from '@/types/types';
 
@@ -409,7 +410,12 @@ export default function ListingDetailPage() {
   }, [load]);
 
   useEffect(() => {
-    if (id) void trackListingEvent(id, 'listing_view');
+    if (!id) return;
+    let active = true;
+    void trackListingView(id).then((viewsCount) => {
+      if (active && viewsCount !== null) setListing((current) => current ? { ...current, views_count: viewsCount } : current);
+    });
+    return () => { active = false; };
   }, [id]);
 
   const images = useMemo(() => (listing ? listing.images.map((image) => image.url) : []), [listing]);
@@ -683,6 +689,9 @@ export default function ListingDetailPage() {
             <Eye className="h-4 w-4" />
             {listing.views_count} vues
           </span>
+          {formatPublicationDate(listing.published_at) && (
+            <span>Publiée le {formatPublicationDate(listing.published_at)}</span>
+          )}
           {price.amount !== null && (
             <span className="font-semibold text-primary">
               {formatCurrency(price.amount, listing.currency)}
@@ -713,6 +722,11 @@ export default function ListingDetailPage() {
             controls
             playsInline
             preload="metadata"
+            onPlay={() => {
+              void trackListingView(listing.id).then((viewsCount) => {
+                if (viewsCount !== null) setListing((current) => current ? { ...current, views_count: viewsCount } : current);
+              });
+            }}
             className="aspect-video w-full border-t border-border bg-black"
           >
             Votre navigateur ne prend pas en charge la lecture vidéo.

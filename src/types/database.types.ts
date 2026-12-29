@@ -422,6 +422,7 @@ export type Database = {
           event_type: Database["public"]["Enums"]["listing_event_type"]
           id: string
           listing_id: string | null
+          visitor_id: string | null
           viewer_id: string | null
         }
         ComputedFields: never
@@ -431,6 +432,7 @@ export type Database = {
           event_type: Database["public"]["Enums"]["listing_event_type"]
           id?: string
           listing_id?: string | null
+          visitor_id?: string | null
           viewer_id?: string | null
         }
         Update: {
@@ -439,6 +441,7 @@ export type Database = {
           event_type?: Database["public"]["Enums"]["listing_event_type"]
           id?: string
           listing_id?: string | null
+          visitor_id?: string | null
           viewer_id?: string | null
         }
         Relationships: [
@@ -550,6 +553,7 @@ export type Database = {
           conditions: string | null
           country_code: string
           created_at: string
+          published_at: string | null
           currency: string
           deposit_months: number | null
           description: string | null
@@ -610,6 +614,7 @@ export type Database = {
           conditions?: string | null
           country_code?: string
           created_at?: string
+          published_at?: string | null
           currency?: string
           deposit_months?: number | null
           description?: string | null
@@ -669,6 +674,7 @@ export type Database = {
           conditions?: string | null
           country_code?: string
           created_at?: string
+          published_at?: string | null
           currency?: string
           deposit_months?: number | null
           description?: string | null
@@ -1655,6 +1661,7 @@ export type Database = {
           owner_id: string | null
           phone: string | null
           phone_clicks: number | null
+          published_at: string | null
           price_day: number | null
           price_from: number | null
           price_hour: number | null
@@ -1811,6 +1818,10 @@ export type Database = {
           p_listing_id: string
         }
         Returns: undefined
+      }
+      track_listing_view: {
+        Args: { p_listing_id: string; p_visitor_id: string }
+        Returns: number
       }
       track_video_share: { Args: { p_video_id: string }; Returns: number }
     }
