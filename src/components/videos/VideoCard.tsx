@@ -108,7 +108,7 @@ export function VideoCard({ video, active, liked, onToggleLike, onOpenComments, 
         ref={videoRef}
         src={video.video_url}
         poster={video.thumbnail_url ?? undefined}
-        className="absolute inset-0 h-full w-full object-cover"
+        className="absolute inset-0 h-full w-full object-cover md:object-contain"
         playsInline
         loop
         muted={muted}
