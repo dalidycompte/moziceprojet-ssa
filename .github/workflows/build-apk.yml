@@ -213,8 +213,9 @@ jobs:
               path = f"/rest/v1/platform_settings?key=eq.{setting_key}"
               data = json.dumps({"value": setting_value}).encode()
               req = urllib.request.Request(base + path, data=data, method="PATCH")
+              # Supabase secret API keys (sb_secret_...) are not JWTs; send
+              # them as an API key only, not as Authorization: Bearer.
               req.add_header("apikey", key)
-              req.add_header("Authorization", f"Bearer {key}")
               req.add_header("Content-Type", "application/json")
               req.add_header("Prefer", "return=representation")
               with urllib.request.urlopen(req) as resp:
