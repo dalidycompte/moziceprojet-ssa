@@ -1400,11 +1400,10 @@ export async function fetchVideoFeed(limit = 12, countryCode?: string): Promise<
   let query = supabase
     .from('videos')
     .select(VIDEO_COLUMNS)
-    .eq('is_active', true)
-    // Défense en profondeur : la RLS publique exige déjà
-    // listing_is_public(listing_id) (annonce publiée + abonnement actif).
-    // On filtre aussi explicitement les annonces publiées pour que le
-    // propriétaire connecté ne voie jamais ses propres vidéos masquées.
+    // La RLS s'appuie sur listing_is_public(listing_id), qui vérifie en
+    // temps réel le statut de l'annonce et la visibilité de l'établissement.
+    // Ne pas filtrer sur videos.is_active : ce champ dénormalisé peut rester
+    // périmé après le renouvellement d'un abonnement.
     .eq('listings.status', 'published')
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false })
