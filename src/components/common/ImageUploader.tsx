@@ -3,7 +3,8 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { IMAGE_MAX_BYTES, uploadImage } from '@/services/api';
+import { IMAGE_MAX_BYTES, removeStorageImage, uploadImage } from '@/services/api';
+import type { MediaPurpose } from '@/services/r2Media';
 
 interface ImageUploaderProps {
   userId: string;
@@ -11,6 +12,8 @@ interface ImageUploaderProps {
   onChange: (images: string[]) => void;
   max?: number;
   className?: string;
+  purpose?: MediaPurpose;
+  resourceId?: string;
 }
 
 const ACCEPTED = 'image/png,image/jpeg,image/webp';
@@ -19,9 +22,11 @@ function formatMo(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`;
 }
 
-export function ImageUploader({ userId, images, onChange, max = 8, className }: ImageUploaderProps) {
+export function ImageUploader({ userId, images, onChange, max = 8, className, purpose = 'listingImage', resourceId }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadController = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [rejected, setRejected] = useState<string[]>([]);
 
   const handleFiles = async (files: FileList | null) => {
@@ -53,18 +58,27 @@ export function ImageUploader({ userId, images, onChange, max = 8, className }: 
     }
 
     setBusy(true);
+    const controller = new AbortController();
+    uploadController.current = controller;
     const uploaded: string[] = [];
     try {
       for (const file of accepted.slice(0, remaining)) {
-        const url = await uploadImage(file, userId);
+        setProgress(0);
+        const url = await uploadImage(file, userId, { purpose, resourceId, onProgress: setProgress, signal: controller.signal });
         uploaded.push(url);
       }
       onChange([...images, ...uploaded]);
       toast.success(`${uploaded.length} photo(s) ajoutée(s).`);
     } catch (error) {
+      const cleanup = await Promise.allSettled(uploaded.map((url) => removeStorageImage(url)));
+      if (cleanup.some((result) => result.status === 'rejected')) {
+        console.warn('Certaines photos importées avant l’échec n’ont pas pu être nettoyées.');
+      }
       toast.error((error as Error).message);
     } finally {
+      uploadController.current = null;
       setBusy(false);
+      setProgress(0);
       if (inputRef.current) inputRef.current.value = '';
     }
   };
@@ -100,10 +114,15 @@ export function ImageUploader({ userId, images, onChange, max = 8, className }: 
             className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted/50 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
           >
             {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
-            <span>{busy ? 'Envoi…' : 'Ajouter'}</span>
+            <span>{busy ? `Envoi… ${progress}%` : 'Ajouter'}</span>
           </button>
         )}
       </div>
+      {busy && (
+        <Button type="button" variant="outline" size="sm" onClick={() => uploadController.current?.abort()}>
+          Annuler l’envoi
+        </Button>
+      )}
       <input
         ref={inputRef}
         type="file"

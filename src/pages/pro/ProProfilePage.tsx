@@ -268,6 +268,8 @@ export default function ProProfilePage() {
                   images={form.logoUrl ? [form.logoUrl] : []}
                   onChange={(images) => update('logoUrl', images[0] ?? '')}
                   max={1}
+                  purpose="businessLogo"
+                  resourceId={business?.id}
                 />
               </div>
               <div className="min-w-0 space-y-2">
@@ -277,6 +279,8 @@ export default function ProProfilePage() {
                   images={form.bannerUrl ? [form.bannerUrl] : []}
                   onChange={(images) => update('bannerUrl', images[0] ?? '')}
                   max={1}
+                  purpose="businessBanner"
+                  resourceId={business?.id}
                 />
               </div>
             </div>

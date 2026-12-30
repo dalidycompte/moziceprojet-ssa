@@ -1,4 +1,5 @@
 import { supabase } from '@/db/supabase';
+import { isR2MediaConfigured, removeR2Media, uploadMedia } from '@/services/r2Media';
 import type { Json } from '@/types/database.types';
 import type {
   AccountType,
@@ -102,10 +103,15 @@ export async function fetchPlatformSettings(): Promise<Record<string, Json>> {
 }
 
 export async function updatePlatformSetting(key: string, value: Json): Promise<void> {
+  const { data: existing, error: readError } = await supabase.from('platform_settings').select('value').eq('key', key).maybeSingle();
+  if (readError) throw readError;
   const { error } = await supabase
     .from('platform_settings')
     .upsert({ key, value: value as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   if (error) throw error;
+  if (typeof existing?.value === 'string' && existing.value !== value && typeof value === 'string') {
+    await removeStorageImage(existing.value);
+  }
 }
 
 export async function fetchCities(countryCode?: string) {
@@ -453,8 +459,13 @@ export async function fetchProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function updateProfile(userId: string, patch: Partial<Profile>): Promise<void> {
+  const oldAvatar = 'avatar_url' in patch
+    ? await supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle()
+    : null;
+  if (oldAvatar?.error) throw oldAvatar.error;
   const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
   if (error) throw error;
+  if (oldAvatar?.data?.avatar_url && oldAvatar.data.avatar_url !== patch.avatar_url) await removeStorageImage(oldAvatar.data.avatar_url);
 }
 
 export async function fetchMyBusiness(userId: string): Promise<Business | null> {
@@ -495,8 +506,16 @@ export async function createBusiness(input: {
 }
 
 export async function updateBusiness(id: string, patch: Partial<Business>): Promise<void> {
+  const tracksLogo = 'logo_url' in patch;
+  const tracksBanner = 'banner_url' in patch;
+  const oldMedia = tracksLogo || tracksBanner
+    ? await supabase.from('businesses').select('logo_url, banner_url').eq('id', id).maybeSingle()
+    : null;
+  if (oldMedia?.error) throw oldMedia.error;
   const { error } = await supabase.from('businesses').update(patch).eq('id', id);
   if (error) throw error;
+  if (tracksLogo && oldMedia?.data?.logo_url && oldMedia.data.logo_url !== patch.logo_url) await removeStorageImage(oldMedia.data.logo_url);
+  if (tracksBanner && oldMedia?.data?.banner_url && oldMedia.data.banner_url !== patch.banner_url) await removeStorageImage(oldMedia.data.banner_url);
 }
 
 /* ------------------------------------------------------------------ */
@@ -532,11 +551,16 @@ export async function createListing(payload: Record<string, unknown>): Promise<s
 }
 
 export async function updateListing(id: string, patch: Record<string, unknown>): Promise<void> {
+  const oldVideo = 'video_url' in patch
+    ? await supabase.from('listings').select('video_url').eq('id', id).maybeSingle()
+    : null;
+  if (oldVideo?.error) throw oldVideo.error;
   const { error } = await supabase
     .from('listings')
     .update(patch as TablesUpdate<'listings'>)
     .eq('id', id);
   if (error) throw error;
+  if (oldVideo?.data?.video_url && oldVideo.data.video_url !== patch.video_url) await removeStorageImage(oldVideo.data.video_url);
 }
 
 export async function deleteListing(id: string): Promise<void> {
@@ -583,8 +607,11 @@ export async function addListingImage(listingId: string, url: string, sortOrder:
 }
 
 export async function deleteListingImage(id: string): Promise<void> {
+  const { data: image, error: readError } = await supabase.from('listing_images').select('url').eq('id', id).maybeSingle();
+  if (readError) throw readError;
   const { error } = await supabase.from('listing_images').delete().eq('id', id);
   if (error) throw error;
+  if (image?.url) await removeStorageImage(image.url);
 }
 
 export async function fetchDishes(listingId: string): Promise<Dish[]> {
@@ -618,13 +645,21 @@ export async function createDish(payload: {
 }
 
 export async function updateDish(id: string, patch: Partial<Dish>): Promise<void> {
+  const oldImage = 'image_url' in patch
+    ? await supabase.from('restaurant_dishes').select('image_url').eq('id', id).maybeSingle()
+    : null;
+  if (oldImage?.error) throw oldImage.error;
   const { error } = await supabase.from('restaurant_dishes').update(patch).eq('id', id);
   if (error) throw error;
+  if (oldImage?.data?.image_url && oldImage.data.image_url !== patch.image_url) await removeStorageImage(oldImage.data.image_url);
 }
 
 export async function deleteDish(id: string): Promise<void> {
+  const { data: dish, error: readError } = await supabase.from('restaurant_dishes').select('image_url').eq('id', id).maybeSingle();
+  if (readError) throw readError;
   const { error } = await supabase.from('restaurant_dishes').delete().eq('id', id);
   if (error) throw error;
+  if (dish?.image_url) await removeStorageImage(dish.image_url);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1113,13 +1148,13 @@ export async function updatePlan(id: string, patch: Partial<SubscriptionPlan>): 
 /* Storage upload                                                      */
 /* ------------------------------------------------------------------ */
 
-const toHex = (value: string) =>
-  Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
-
 /** Limite imposée à chaque image d'annonce : 2 Mo. */
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 /** Limite imposée à chaque vidéo importée depuis la galerie : 50 Mo. */
 export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+
+const toHex = (value: string) =>
+  Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 function storageFileName(file: File): string {
   const dot = file.name.lastIndexOf('.');
@@ -1128,32 +1163,33 @@ function storageFileName(file: File): string {
   return `${toHex(stem)}${ext}`;
 }
 
-export async function uploadImage(file: File, userId: string): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error(`« ${file.name} » n’est pas une image valide.`);
-  }
-  if (file.size > IMAGE_MAX_BYTES) {
-    throw new Error(`La taille de l’image ne doit pas dépasser 2 Mo : « ${file.name} ».`);
-  }
+async function uploadToSupabase(file: File, userId: string, bucket: 'images' | 'videos'): Promise<string> {
   const path = `${userId}/${Date.now()}-${storageFileName(file)}`;
-  const { data, error } = await supabase.storage.from('images').upload(path, file, { contentType: file.type });
+  const { data, error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type });
   if (error) throw error;
-  const { data: urlData } = supabase.storage.from('images').getPublicUrl(data.path);
-  return urlData.publicUrl;
+  return supabase.storage.from(bucket).getPublicUrl(data.path).data.publicUrl;
 }
 
-export async function uploadVideo(file: File, userId: string): Promise<string> {
-  if (!file.type.startsWith('video/')) {
-    throw new Error(`« ${file.name} » n’est pas un fichier vidéo valide.`);
-  }
-  if (file.size > VIDEO_MAX_BYTES) {
-    throw new Error(`La vidéo ne doit pas dépasser 50 Mo : « ${file.name} ».`);
-  }
-  const path = `${userId}/${Date.now()}-${storageFileName(file)}`;
-  const { data, error } = await supabase.storage.from('videos').upload(path, file, { contentType: file.type });
-  if (error) throw error;
-  const { data: urlData } = supabase.storage.from('videos').getPublicUrl(data.path);
-  return urlData.publicUrl;
+export async function uploadImage(
+  file: File,
+  userId: string,
+  context: Parameters<typeof uploadMedia>[3] = { purpose: 'listingImage' },
+): Promise<string> {
+  if (isR2MediaConfigured) return uploadMedia(file, userId, 'image', context);
+  if (!file.type.startsWith('image/')) throw new Error(`« ${file.name} » n’est pas une image valide.`);
+  if (file.size > IMAGE_MAX_BYTES) throw new Error(`La taille de l’image ne doit pas dépasser 2 Mo : « ${file.name} ».`);
+  return uploadToSupabase(file, userId, 'images');
+}
+
+export async function uploadVideo(
+  file: File,
+  userId: string,
+  context: Parameters<typeof uploadMedia>[3] = { purpose: 'listingVideo' },
+): Promise<string> {
+  if (isR2MediaConfigured) return uploadMedia(file, userId, 'video', context);
+  if (!file.type.startsWith('video/')) throw new Error(`« ${file.name} » n’est pas un fichier vidéo valide.`);
+  if (file.size > VIDEO_MAX_BYTES) throw new Error(`La vidéo ne doit pas dépasser 50 Mo : « ${file.name} ».`);
+  return uploadToSupabase(file, userId, 'videos');
 }
 
 /** Taille maximale de l’APK administrateur : 100 Mo. */
@@ -1367,22 +1403,38 @@ export async function fetchMessagesForConversations(conversationIds: string[], l
 }
 
 export async function replaceListingImages(listingId: string, urls: string[]): Promise<void> {
+  const { data: existing, error: readError } = await supabase.from('listing_images').select('url').eq('listing_id', listingId);
+  if (readError) throw readError;
   const { error: deleteError } = await supabase.from('listing_images').delete().eq('listing_id', listingId);
   if (deleteError) throw deleteError;
-  if (!urls.length) return;
-  const { error } = await supabase
-    .from('listing_images')
-    .insert(urls.map((url, index) => ({ listing_id: listingId, url, sort_order: index })));
-  if (error) throw error;
+  if (urls.length) {
+    const { error } = await supabase
+      .from('listing_images')
+      .insert(urls.map((url, index) => ({ listing_id: listingId, url, sort_order: index })));
+    if (error) throw error;
+  }
+  const retained = new Set(urls);
+  await Promise.all((existing ?? []).filter((row) => !retained.has(row.url)).map((row) => removeStorageImage(row.url)));
 }
 
 export async function deleteListingCascade(listingId: string): Promise<void> {
+  const [images, dishes, listing] = await Promise.all([
+    supabase.from('listing_images').select('url').eq('listing_id', listingId),
+    supabase.from('restaurant_dishes').select('image_url').eq('listing_id', listingId),
+    supabase.from('listings').select('video_url').eq('id', listingId).maybeSingle(),
+  ]);
+  const mediaUrls = [
+    ...(images.data ?? []).map((row) => row.url),
+    ...(dishes.data ?? []).map((row) => row.image_url),
+    listing.data?.video_url,
+  ].filter((url): url is string => Boolean(url));
   const { error: imageError } = await supabase.from('listing_images').delete().eq('listing_id', listingId);
   if (imageError) throw imageError;
   const { error: dishError } = await supabase.from('restaurant_dishes').delete().eq('listing_id', listingId);
   if (dishError) throw dishError;
   const { error } = await supabase.from('listings').delete().eq('id', listingId);
   if (error) throw error;
+  await Promise.all(mediaUrls.map((url) => removeStorageImage(url)));
 }
 
 export async function setPrimaryListingImage(listingId: string, imageId: string): Promise<void> {
@@ -1400,13 +1452,7 @@ export async function setPrimaryListingImage(listingId: string, imageId: string)
 }
 
 export async function removeStorageImage(url: string): Promise<void> {
-  const marker = '/storage/v1/object/public/images/';
-  const index = url.indexOf(marker);
-  if (index === -1) return;
-  const path = decodeURIComponent(url.slice(index + marker.length).split('?')[0]);
-  if (!path) return;
-  const { error } = await supabase.storage.from('images').remove([path]);
-  if (error) console.error('removeStorageImage failed', error.message);
+  await removeR2Media(url);
 }
 
 /* ------------------------------------------------------------------ */

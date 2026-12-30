@@ -1,0 +1,11 @@
+name = "mozice-media-worker"
+main = "index.ts"
+compatibility_date = "2026-12-30"
+workers_dev = false
+
+# Les secrets R2 restent dans les secrets du Worker (wrangler secret put ou Dashboard).
+# Les variables publiques de configuration sont à renseigner au moment du déploiement.
+# Le nom de bucket est un identifiant, pas une clé d'accès.
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "mozice-pro-media"
