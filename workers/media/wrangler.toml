@@ -1,11 +1,14 @@
 name = "mozice-media-worker"
 main = "index.ts"
 compatibility_date = "2026-12-30"
-workers_dev = false
+workers_dev = true
 
-# Les secrets R2 restent dans les secrets du Worker (wrangler secret put ou Dashboard).
-# Les variables publiques de configuration sont à renseigner au moment du déploiement.
-# Le nom de bucket est un identifiant, pas une clé d'accès.
+[vars]
+SUPABASE_URL = "https://quvckpanhylwkrjilkoi.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz"
+MEDIA_PUBLIC_BASE_URL = "https://pub-9216d13c9533416e87a390478289e1e7.r2.dev"
+ALLOWED_ORIGINS = "https://dalidycompte.github.io,https://localhost"
+
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "mozice-pro-media"

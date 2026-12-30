@@ -20,8 +20,6 @@ export interface MediaUploadContext {
 interface PrepareResponse {
   key: string;
   multipart: boolean;
-  uploadUrl?: string;
-  uploadHeaders?: Record<string, string>;
   uploadId?: string;
   partSize?: number;
   partCount?: number;
@@ -157,7 +155,7 @@ function putWithProgress(
       return;
     }
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', url);
+    xhr.open('POST', url);
     Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
     xhr.upload.onprogress = (event) => onProgress(event.loaded, event.total || body.size);
     xhr.onerror = () => reject(new Error('Envoi interrompu. Vérifiez votre connexion et réessayez.'));
@@ -166,12 +164,23 @@ function putWithProgress(
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(xhr.getResponseHeader('ETag') ?? '');
+        try {
+          const payload = JSON.parse(xhr.responseText || '{}') as { etag?: unknown };
+          resolve(typeof payload.etag === 'string' ? payload.etag.replace(/^"|"$/g, '') : '');
+        } catch {
+          resolve('');
+        }
         return;
       }
-      reject(new Error(xhr.status === 403
-        ? 'Le lien d’envoi a expiré. Relancez l’envoi du fichier.'
-        : `L’envoi a échoué (HTTP ${xhr.status}). Réessayez.`));
+      let message = `L’envoi a échoué (HTTP ${xhr.status}). Réessayez.`;
+      try {
+        const payload = JSON.parse(xhr.responseText) as { error?: unknown };
+        if (typeof payload.error === 'string') message = `${payload.error} (HTTP ${xhr.status})`;
+      } catch { /* réponse non JSON */ }
+      if (xhr.status === 401) message = 'Votre session a expiré. Connectez-vous puis réessayez. (HTTP 401)';
+      if (xhr.status === 403) message = 'Vous n’êtes pas autorisé à envoyer ce média. (HTTP 403)';
+      if (xhr.status === 413) message = 'La taille du fichier dépasse la limite autorisée. (HTTP 413)';
+      reject(new Error(message));
     };
     xhr.timeout = 10 * 60 * 1000;
     xhr.send(body);
@@ -191,7 +200,7 @@ async function putWithRetry(
       return await putWithProgress(url, headers, body, onProgress, signal);
     } catch (error) {
       lastError = error as Error;
-      if (signal?.aborted || attempt === RETRY_LIMIT || /a expiré|HTTP 4\d\d|annulé/.test(lastError.message)) break;
+      if (signal?.aborted || attempt === RETRY_LIMIT || /a expiré|HTTP 4\d\d|annulé|interdit|autoris[ée]|taille du fichier/.test(lastError.message)) break;
       await new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
     }
   }
@@ -230,8 +239,12 @@ export async function uploadMedia(
   }
 
   if (!prepared.multipart) {
-    if (!prepared.uploadUrl) throw new Error('Le Worker n’a pas fourni de lien d’envoi.');
-    await putWithRetry(prepared.uploadUrl, prepared.uploadHeaders ?? {}, file, (loaded, total) => {
+    if (!WORKER_URL) throw new Error('Le service média R2 n’est pas configuré pour cette version de l’application.');
+    const query = new URLSearchParams({ key: prepared.key, contentType: file.type, size: String(file.size) });
+    await putWithRetry(`${WORKER_URL}/v1/uploads/object?${query}`, {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream',
+    }, file, (loaded, total) => {
       context.onProgress?.(Math.round((loaded / Math.max(total, 1)) * 100));
     }, context.signal);
     const completed = await workerRequest<{ url: string }>('/v1/uploads/complete', token, { key: prepared.key });
@@ -270,12 +283,12 @@ export async function uploadMedia(
       if (multipartSession.completedParts.some((part) => part.partNumber === partNumber)) continue;
       const start = (partNumber - 1) * prepared.partSize;
       const part = file.slice(start, Math.min(start + prepared.partSize, file.size));
-      const signed = await workerRequest<{ url: string }>('/v1/uploads/part-url', token, {
-        key: prepared.key,
-        uploadId: prepared.uploadId,
-        partNumber,
-      });
-      const etag = await putWithRetry(signed.url, { 'Content-Type': 'application/octet-stream' }, part, (loaded) => {
+      if (!WORKER_URL) throw new Error('Le service média R2 n’est pas configuré pour cette version de l’application.');
+      const query = new URLSearchParams({ key: prepared.key, uploadId: prepared.uploadId, partNumber: String(partNumber) });
+      const etag = await putWithRetry(`${WORKER_URL}/v1/uploads/part?${query}`, {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+      }, part, (loaded) => {
         context.onProgress?.(Math.round(((totalLoaded + loaded) / file.size) * 100));
       }, context.signal);
       if (!etag) throw new Error('R2 n’a pas renvoyé l’ETag de la partie. Relancez l’envoi.');

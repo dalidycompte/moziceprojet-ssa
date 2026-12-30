@@ -1,5 +1,4 @@
 /// <reference types="@cloudflare/workers-types" />
-import { AwsClient } from 'aws4fetch';
 import {
   decodeSample,
   IMAGE_LIMIT,
@@ -12,7 +11,6 @@ import {
   normalizePurpose,
   parseGeneratedUploadKey,
   PART_SIZE,
-  PRESIGNED_TTL_SECONDS,
   safeExtension,
   validateMultipartParts,
   VIDEO_LIMIT,
@@ -23,10 +21,6 @@ interface Env {
   MEDIA_BUCKET: R2Bucket;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
-  CLOUDFLARE_ACCOUNT_ID: string;
-  R2_BUCKET_NAME: string;
-  R2_ACCESS_KEY_ID: string;
-  R2_SECRET_ACCESS_KEY: string;
   MEDIA_PUBLIC_BASE_URL: string;
   ALLOWED_ORIGINS: string;
 }
@@ -69,23 +63,6 @@ function publicBase(env: Env): string {
   const value = env.MEDIA_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '');
   if (!value || !/^https:\/\//i.test(value)) throw new Error('MEDIA_PUBLIC_BASE_URL is not configured');
   return value;
-}
-
-function makeR2Client(env: Env): AwsClient {
-  if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.CLOUDFLARE_ACCOUNT_ID || !env.R2_BUCKET_NAME) {
-    throw new Error('R2 signing secrets are not configured');
-  }
-  return new AwsClient({
-    service: 's3',
-    region: 'auto',
-    accessKeyId: env.R2_ACCESS_KEY_ID,
-    secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-  });
-}
-
-function s3ObjectUrl(env: Env, key: string): URL {
-  const path = key.split('/').map((part) => encodeURIComponent(part)).join('/');
-  return new URL(`https://${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/${encodeURIComponent(env.R2_BUCKET_NAME)}/${path}`);
 }
 
 async function supabaseUser(request: Request, env: Env): Promise<{ user: AuthUser; token: string }> {
@@ -173,26 +150,6 @@ function publicMediaUrl(env: Env, key: string): string {
   return `${publicBase(env)}/${key.split('/').map((part) => encodeURIComponent(part)).join('/')}`;
 }
 
-function metadataHeaders(input: UploadInput, userId: string, ownerId: string, purpose: Purpose): Record<string, string> {
-  return {
-    'Content-Type': input.contentType,
-    'Cache-Control': 'public, max-age=31536000, immutable',
-    'x-amz-meta-expected-size': String(input.size),
-    'x-amz-meta-owner-id': ownerId,
-    'x-amz-meta-uploaded-by': userId,
-    'x-amz-meta-purpose': purpose,
-  };
-}
-
-async function presignPut(env: Env, key: string, headers: Record<string, string>): Promise<string> {
-  const url = s3ObjectUrl(env, key);
-  url.searchParams.set('X-Amz-Expires', String(PRESIGNED_TTL_SECONDS));
-  const signed = await makeR2Client(env).sign(new Request(url, { method: 'PUT', headers }), {
-    aws: { signQuery: true, allHeaders: true },
-  });
-  return signed.url.toString();
-}
-
 async function prepareUpload(request: Request, env: Env): Promise<Response> {
   const { user, token } = await supabaseUser(request, env);
   let input: Partial<UploadInput>;
@@ -247,9 +204,7 @@ async function prepareUpload(request: Request, env: Env): Promise<Response> {
       const partCount = Math.ceil((input.size as number) / PART_SIZE);
       return json({ key, multipart: true, uploadId: upload.uploadId, partSize: PART_SIZE, partCount });
     }
-    const headers = metadataHeaders(input as UploadInput, user.id, ownerId, purpose);
-    const uploadUrl = await presignPut(env, key, headers);
-    return json({ key, multipart: false, uploadUrl, uploadHeaders: headers });
+    return json({ key, multipart: false });
   } catch (error) {
     if (error instanceof Response) return error;
     console.error('media prepare failed', error);
@@ -257,24 +212,74 @@ async function prepareUpload(request: Request, env: Env): Promise<Response> {
   }
 }
 
-async function partUrl(request: Request, env: Env): Promise<Response> {
+async function uploadObject(request: Request, env: Env): Promise<Response> {
   const { user, token } = await supabaseUser(request, env);
-  const body = (await request.json().catch(() => null)) as { key?: string; uploadId?: string; partNumber?: number } | null;
-  if (!body?.key || typeof body.uploadId !== 'string' || !body.uploadId || body.uploadId.length > 512 || /[\s\u0000-\u001f\u007f]/u.test(body.uploadId)
-    || !Number.isInteger(body.partNumber) || (body.partNumber ?? 0) < 1 || (body.partNumber ?? 0) > MAX_MULTIPART_PARTS) {
+  const url = new URL(request.url);
+  const path = parseGeneratedUploadKey(url.searchParams.get('key'));
+  const contentType = url.searchParams.get('contentType') ?? '';
+  const size = Number(url.searchParams.get('size'));
+  if (!path || !MIME_EXTENSIONS[contentType] || !Number.isSafeInteger(size) || size < 1 || size > MULTIPART_THRESHOLD) {
+    return json({ error: 'Invalid single-part upload request' }, 400);
+  }
+  const isVideo = contentType.startsWith('video/');
+  const max = contentType.startsWith('image/') ? IMAGE_LIMIT : isVideo ? VIDEO_LIMIT : 0;
+  if (!max || size > max || (path.purposeOrBucket === 'listingVideo') !== isVideo) {
+    return json({ error: 'File exceeds the allowed size or purpose limit' }, 413);
+  }
+  try {
+    const resourceId = path.segments[3] === 'unlinked' ? null : path.segments[3];
+    const { ownerId } = await authorizePurpose(env, token, user, path.purposeOrBucket as Purpose, resourceId);
+    if (ownerId !== path.ownerId) return json({ error: 'Forbidden' }, 403);
+    if (!request.body) return json({ error: 'Missing upload body' }, 400);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength !== size) return json({ error: 'Uploaded size does not match the declared size' }, 400);
+    if (!matchesSignature(contentType, bytes.subarray(0, 64))) return json({ error: 'File signature does not match its declared type' }, 415);
+    if (await env.MEDIA_BUCKET.head(path.key)) {
+      await verifyObject(env, path, size);
+      return json({ uploaded: true });
+    }
+    await env.MEDIA_BUCKET.put(path.key, bytes, {
+      httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
+      customMetadata: {
+        'expected-size': String(size),
+        'owner-id': ownerId,
+        'uploaded-by': user.id,
+        purpose: path.purposeOrBucket,
+      },
+    });
+    await verifyObject(env, path, size, true);
+    return json({ uploaded: true });
+  } catch (error) {
+    if (error instanceof Response) return error;
+    console.error('media object upload failed', error);
+    return json({ error: 'Unable to upload or validate this media' }, 400);
+  }
+}
+
+async function uploadPart(request: Request, env: Env): Promise<Response> {
+  const { user, token } = await supabaseUser(request, env);
+  const url = new URL(request.url);
+  const path = parseGeneratedUploadKey(url.searchParams.get('key'));
+  const uploadId = url.searchParams.get('uploadId') ?? '';
+  const partNumber = Number(url.searchParams.get('partNumber'));
+  const length = Number(request.headers.get('Content-Length'));
+  if (!path || !uploadId || uploadId.length > 512 || /[\s\u0000-\u001f\u007f]/u.test(uploadId)
+    || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_MULTIPART_PARTS
+    || (Number.isSafeInteger(length) && length > PART_SIZE) || !request.body) {
     return json({ error: 'Invalid multipart part request' }, 400);
   }
-  const path = parseGeneratedUploadKey(body.key);
-  if (!path) return json({ error: 'Invalid managed upload key' }, 400);
-  if (path.ownerId !== user.id && !(await isAdmin(env, token, user.id))) {
-    return json({ error: 'Forbidden' }, 403);
+  try {
+    const resourceId = path.segments[3] === 'unlinked' ? null : path.segments[3];
+    const { ownerId } = await authorizePurpose(env, token, user, path.purposeOrBucket as Purpose, resourceId);
+    if (ownerId !== path.ownerId) return json({ error: 'Forbidden' }, 403);
+    const upload = env.MEDIA_BUCKET.resumeMultipartUpload(path.key, uploadId);
+    const part = await upload.uploadPart(partNumber, request.body);
+    return json({ partNumber: part.partNumber, etag: part.etag });
+  } catch (error) {
+    if (error instanceof Response) return error;
+    console.error('media multipart part upload failed', error);
+    return json({ error: 'Unable to upload this video part' }, 400);
   }
-  const url = s3ObjectUrl(env, path.key);
-  url.searchParams.set('partNumber', String(body.partNumber));
-  url.searchParams.set('uploadId', body.uploadId);
-  url.searchParams.set('X-Amz-Expires', String(PRESIGNED_TTL_SECONDS));
-  const signed = await makeR2Client(env).sign(new Request(url, { method: 'PUT' }), { aws: { signQuery: true } });
-  return json({ url: signed.url.toString() });
 }
 
 async function verifyObject(
@@ -410,7 +415,8 @@ export default {
     try {
       let response: Response;
       if (path === '/v1/uploads/prepare') response = await prepareUpload(request, env);
-      else if (path === '/v1/uploads/part-url') response = await partUrl(request, env);
+      else if (path === '/v1/uploads/object') response = await uploadObject(request, env);
+      else if (path === '/v1/uploads/part') response = await uploadPart(request, env);
       else if (path === '/v1/uploads/complete') response = await completeUpload(request, env);
       else if (path === '/v1/uploads/abort') response = await abortUpload(request, env);
       else if (path === '/v1/media/delete') response = await deleteMedia(request, env);
