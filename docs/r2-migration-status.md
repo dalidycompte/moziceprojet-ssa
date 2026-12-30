@@ -1,35 +1,37 @@
 # État de reprise — nouveaux médias Mozice vers Cloudflare R2
 
-Dernière vérification : 30 décembre 2026. Branche : `feature/cloudflare-r2-media`. Pull request #1 : https://github.com/dalidycompte/moziceprojet-ssa/pull/1 (ouverte, sans checks enregistrés à ce stade).
+Dernière vérification : 31 décembre 2026. PR #1 fusionnée dans `main` au commit `cb5089de72f815c9c3408fa56b989f9d685ac758`. `main` a ensuite reçu le commit `63b887c` pour publier Android 1.8.1. La branche documentaire de suivi part de ce dernier commit.
 
-## Périmètre approuvé
+## Périmètre et décisions
 
-Seuls les nouveaux médias publiés par Mozice doivent être envoyés vers Cloudflare R2. Les images et vidéos historiques ainsi que leurs références restent sur Supabase; aucun objet historique n’a été copié, aucune référence n’a été modifiée et aucun bucket Supabase n’a été supprimé. L’utilisateur a refusé l’achat de `mozice.com` et a approuvé les hôtes gratuits Cloudflare en production, avec lecture publique des médias R2.
+Seuls les nouveaux médias publiés par Mozice passent par Cloudflare R2. Les médias historiques, leurs références Supabase et les buckets source restent inchangés : aucun objet historique n’a été copié, aucune référence n’a été modifiée et aucun bucket n’a été supprimé. Le script `scripts/migrate-supabase-media-to-r2.mjs` ne doit pas être exécuté pour cette tâche.
 
-La solution utilise `https://pub-9216d13c9533416e87a390478289e1e7.r2.dev` pour la lecture des nouveaux objets et `https://mozice-media-worker.marketplacezando-zandoafrica23.workers.dev` pour les uploads authentifiés. Ce sont des sous-domaines Cloudflare, pas des domaines personnalisés Mozice. Aucun achat de domaine ni changement de nameservers n’est requis ou autorisé.
+L’utilisateur a refusé l’achat de `mozice.com` et a expressément autorisé la configuration gratuite de production avec lecture publique des objets R2. Aucun achat de domaine ni changement de nameservers n’a été effectué.
+
+- Lecture des nouveaux médias : `https://pub-9216d13c9533416e87a390478289e1e7.r2.dev`
+- Uploads authentifiés via Worker : `https://mozice-media-worker.marketplacezando-zandoafrica23.workers.dev`
+- Bucket : `mozice-pro-media` (région `WEUR`)
+
+Ce sont des sous-domaines Cloudflare, pas des domaines personnalisés Mozice. `r2.dev` est limité en débit et Cloudflare le destine au développement; le palier gratuit R2 comprend des quotas qui peuvent être dépassés et facturés. Toute lecture par URL est publique. L’inventaire Cloudflare comptait 0 objet juste avant l’activation de l’accès public.
+
+## État production
+
+Le Worker `mozice-media-worker` est déployé et activé sur `workers.dev`, version `90835f2b-f652-4bde-b3f2-6fa39ff02a32`, qui sert 100 % du trafic. Il utilise le binding R2 `MEDIA_BUCKET` sans clé S3 persistante. Le endpoint de suppression reste volontairement désactivé (HTTP `503`). Les origines autorisées sont exactement `https://dalidycompte.github.io` et `https://localhost`.
+
+Le workflow GitHub Pages **52855054335** a réussi. Le site live est [moziceprojet-ssa GitHub Pages](https://dalidycompte.github.io/moziceprojet-ssa/); son bundle JavaScript contient l’URL du Worker.
+
+Le workflow Android **52855054206** a réussi : APK et AAB de release construits et signés, release GitHub Android **1.8.1** publiée. Le workflow a ensuite poussé le commit d’incrément de version `63b887c`. Le build publié n’a pas encore été testé sur un appareil réel.
 
 ## Code et validations
 
-Le Worker (`workers/media/index.ts`) utilise le binding `MEDIA_BUCKET`, sans clé S3 persistante. Le navigateur/l’application envoie les objets binaires au Worker; les petits fichiers passent en une requête et les vidéos multipart utilisent des parties de 8 MiB. Le Worker vérifie le jeton Supabase, l’autorisation métier, la taille, le MIME et la signature avant de publier l’objet. La suppression R2 reste désactivée (HTTP 503) en attendant une coordination atomique avec les références.
+Le client frontend envoie le binaire au Worker; les petits médias passent en une requête et les vidéos multipart utilisent des parties de 8 MiB. Le Worker valide le jeton Supabase, les autorisations métier, les limites, le type et la signature avant publication.
 
-Le client frontend et les workflows GitHub Pages/Android injectent `VITE_MEDIA_WORKER_URL` avec l’adresse Workers gratuite. Le CORS du Worker autorise exactement `https://dalidycompte.github.io` et `https://localhost`; l’origine Android doit être confirmée sur un appareil. La règle CORS R2 existante pour PUT direct est conservée, mais n’est plus sur le chemin actif.
+Validations locales réussies avant fusion : six tests média, TypeScript frontend et Worker, `pnpm build`, dry-run Wrangler (24,03 KiB; gzip 5,85 KiB) et `git diff --check`. Avertissements Vite habituels sur `__dirname` et la taille de chunks; le lint global reste signalé comme incomplet/non fiable par l’environnement.
 
-Validations réussies sur la branche locale : `pnpm test:media` (6 tests), `pnpm exec tsc --noEmit`, `pnpm build`, compilation TypeScript ciblée du Worker et `wrangler deploy --dry-run` (24,03 KiB, gzip 5,85 KiB), ainsi que `git diff --check`. Vite conserve ses avertissements habituels sur `__dirname` et les gros chunks. Ces contrôles ne remplacent pas un essai d’upload de bout en bout.
+Tests live Worker réussis : preflight navigateur `204`, preflight `https://localhost` `204`, origine non autorisée `403`, requête de préparation sans jeton `401`.
 
-## État live Cloudflare — avant bascule
+## Validation utilisateur encore nécessaire
 
-Le bucket `mozice-pro-media` existe (région `WEUR`). Son domaine `r2.dev` attribué est `pub-9216d13c9533416e87a390478289e1e7.r2.dev`, mais l’accès public est encore désactivé. Le sous-domaine du compte Workers est déjà `marketplacezando-zandoafrica23`; le script `mozice-media-worker` n’existe pas encore. Le code est prêt à être publié, mais ni le Worker ni les nouveaux builds de production ne sont encore en service.
+L’upload authentifié complet n’a pas été exercé : aucune session/jeton utilisateur Mozice n’était disponible. Le test sur téléphone Android n’a pas non plus été réalisé. Les déploiements CI et les preflights ne prouvent donc pas encore le parcours complet d’une image ou d’une vidéo.
 
-Les hôtes gratuits sont soumis aux limites de service : `r2.dev` est limité en débit et Cloudflare le décrit comme destiné au développement; le palier gratuit R2 comporte des quotas mensuels et des dépassements peuvent être facturés. Quand l’accès est activé, tout objet de ce bucket est publiquement lisible par son URL. L’utilisateur a explicitement accepté ce compromis pour les nouveaux médias.
-
-## Données existantes et Supabase
-
-Le contrôle Supabase précédent recensait 31 objets dans `images` et 3 objets dans `videos`. Les médias publiés et leurs références restent à leur emplacement d’origine. La migration SQL de contrôle de référence `20261230194603_r2_media_reference_check` est appliquée, mais elle n’a pas migré de données et le Worker ne l’utilise pas pour la suppression. Le script `scripts/migrate-supabase-media-to-r2.mjs` ne doit pas être exécuté dans cette tâche.
-
-## Étapes restant à effectuer
-
-1. Committer et pousser les changements locaux sur la branche de la PR, puis vérifier les checks et fusionner le changement approuvé.
-2. Publier le Worker `mozice-media-worker` avec son binding R2 et ses variables publiques; activer son URL `workers.dev`.
-3. Activer l’accès public du sous-domaine `r2.dev`, puis vérifier le preflight CORS, le refus sans authentification et un upload de recette via Worker.
-4. Vérifier une image et une vidéo de test depuis le web, puis depuis Android; confirmer que l’URL publiée répond et qu’aucune référence historique n’a changé. Supprimer uniquement les objets de test créés pour la recette si cela est sûr.
-5. Vérifier la publication GitHub Pages et le workflow/build Android après la fusion. Aucun média historique ne doit être copié et aucune référence Supabase ne doit être remplacée.
+Avec un compte de recette autorisé, vérifier une image et une vidéo multipart de plus de 10 MiB depuis le web puis Android, la lecture publique de leur URL, les permissions et les erreurs. Le endpoint de suppression renvoyant `503`, prévoir une méthode sûre de nettoyage des seuls objets de recette avant de les créer. Ne pas lancer de migration historique ni toucher aux références Supabase.
