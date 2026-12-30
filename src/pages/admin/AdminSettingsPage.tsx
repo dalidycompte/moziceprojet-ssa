@@ -315,7 +315,7 @@ export default function AdminSettingsPage() {
       const next = { ...infoPages };
       for (const field of INFO_IMAGE_FIELDS) {
         const file = infoFiles[field.key];
-        if (file) next[field.key] = await uploadImage(file, user.id);
+        if (file) next[field.key] = await uploadImage(file, user.id, { purpose: 'adminSettings' });
       }
       await Promise.all(Object.entries(next).map(([key, value]) => updatePlatformSetting(key, value.trim())));
       setInfoPages(next);

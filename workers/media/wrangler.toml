@@ -1,0 +1,14 @@
+name = "mozice-media-worker"
+main = "index.ts"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://quvckpanhylwkrjilkoi.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz"
+MEDIA_PUBLIC_BASE_URL = "https://pub-9216d13c9533416e87a390478289e1e7.r2.dev"
+ALLOWED_ORIGINS = "https://dalidycompte.github.io,https://localhost"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "mozice-pro-media"

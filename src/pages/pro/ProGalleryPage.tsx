@@ -31,7 +31,6 @@ import {
   deleteListingImage,
   fetchMyImages,
   fetchMyListings,
-  removeStorageImage,
   setPrimaryListingImage,
 } from '@/services/api';
 import type { Listing, ListingImage } from '@/types/types';
@@ -100,7 +99,6 @@ export default function ProGalleryPage() {
     setDeleting(true);
     try {
       await deleteListingImage(deleteTarget.id);
-      await removeStorageImage(deleteTarget.url);
       toast.success('Photo supprimée.');
       setDeleteTarget(null);
       await load();
@@ -283,6 +281,8 @@ export default function ProGalleryPage() {
             images={newImages}
             onChange={setNewImages}
             max={Math.max(1, 8 - (addTarget ? (grouped.get(addTarget.id)?.length ?? 0) : 0))}
+            purpose="listingImage"
+            resourceId={addTarget?.id}
           />
           <DialogFooter className="flex-col gap-2 md:flex-row">
             <Button type="button" variant="outline" onClick={() => setAddTarget(null)} disabled={savingImages}>

@@ -10,6 +10,7 @@ interface VideoUploaderProps {
   value: string;
   onChange: (url: string) => void;
   className?: string;
+  resourceId?: string;
 }
 
 const ACCEPTED = 'video/mp4,video/webm,video/quicktime';
@@ -57,9 +58,11 @@ function readVideoDuration(file: File): Promise<number> {
   });
 }
 
-export function VideoUploader({ userId, value, onChange, className }: VideoUploaderProps) {
+export function VideoUploader({ userId, value, onChange, className, resourceId }: VideoUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadController = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
   const [duration, setDuration] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,9 +92,12 @@ export function VideoUploader({ userId, value, onChange, className }: VideoUploa
     }
 
     setBusy(true);
+    const controller = new AbortController();
+    uploadController.current = controller;
     setFileName(file.name);
     try {
       const seconds = await readVideoDuration(file);
+      if (controller.signal.aborted) throw new Error('Envoi annulé.');
       if (seconds > VIDEO_MAX_DURATION_SECONDS) {
         setDuration(seconds);
         fail(
@@ -100,13 +106,20 @@ export function VideoUploader({ userId, value, onChange, className }: VideoUploa
         return;
       }
       setDuration(seconds);
-      const url = await uploadVideo(file, userId);
+      const url = await uploadVideo(file, userId, {
+        purpose: 'listingVideo',
+        resourceId,
+        onProgress: setProgress,
+        signal: controller.signal,
+      });
       onChange(url);
       toast.success(`Vidéo importée (${formatDuration(seconds)}).`);
     } catch (err) {
       fail((err as Error).message || "L'importation de la vidéo a échoué.");
     } finally {
+      uploadController.current = null;
       setBusy(false);
+      setProgress(0);
       resetInput();
     }
   };
@@ -139,7 +152,7 @@ export function VideoUploader({ userId, value, onChange, className }: VideoUploa
               className="gap-2"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Remplacer la vidéo
+              {busy ? `Envoi… ${progress}%` : 'Remplacer la vidéo'}
             </Button>
             <Button
               type="button"
@@ -174,12 +187,18 @@ export function VideoUploader({ userId, value, onChange, className }: VideoUploa
             </span>
           )}
           <span className="text-sm font-medium">
-            {busy ? 'Vérification et importation…' : 'Choisir une vidéo dans ma galerie'}
+            {busy ? `Vérification et importation… ${progress}%` : 'Choisir une vidéo dans ma galerie'}
           </span>
           <span className="text-[11px] text-muted-foreground">
             {busy && fileName ? fileName : 'MP4, WEBM ou MOV · 5 minutes et 50 Mo maximum'}
           </span>
         </button>
+      )}
+
+      {busy && (
+        <Button type="button" variant="outline" size="sm" onClick={() => uploadController.current?.abort()}>
+          Annuler l’envoi
+        </Button>
       )}
 
       <input

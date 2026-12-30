@@ -16,6 +16,7 @@ import {
   fetchMessages,
   fetchMessagesForConversations,
   markConversationRead,
+  removeStorageImage,
   sendMessage,
   uploadImage,
 } from '@/services/api';
@@ -157,12 +158,14 @@ export default function ProMessagesPage() {
   const handleFile = async (file: File | undefined) => {
     if (!file || !user || !activeId) return;
     setUploading(true);
+    let uploadedUrl: string | null = null;
     try {
-      const url = await uploadImage(file, user.id);
-      await sendMessage({ conversationId: activeId, senderId: user.id, senderRole: 'owner', body: '', imageUrl: url });
+      uploadedUrl = await uploadImage(file, user.id, { purpose: 'messageImage', resourceId: activeId });
+      await sendMessage({ conversationId: activeId, senderId: user.id, senderRole: 'owner', body: '', imageUrl: uploadedUrl });
       await refreshThread(activeId);
       toast.success('Photo envoyée.');
     } catch (err) {
+      if (uploadedUrl) await removeStorageImage(uploadedUrl);
       toast.error(`Envoi impossible : ${(err as Error).message}`);
     } finally {
       setUploading(false);

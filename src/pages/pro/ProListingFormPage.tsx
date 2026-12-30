@@ -895,7 +895,7 @@ export default function ProListingFormPage() {
             <CardTitle className="text-base">Photos</CardTitle>
           </CardHeader>
           <CardContent>
-            <ImageUploader userId={user?.id ?? ''} images={images} onChange={setImages} max={8} />
+            <ImageUploader userId={user?.id ?? ''} images={images} onChange={setImages} max={8} purpose="listingImage" resourceId={id} />
             <p className="mt-2 text-[11px] text-pretty text-muted-foreground">
               {isCarRental
                 ? 'Ajoutez des photos nettes du véhicule (avant, arrière, intérieur). La première sert de couverture dans les résultats.'
@@ -913,6 +913,7 @@ export default function ProListingFormPage() {
               userId={user?.id ?? ''}
               value={form.videoUrl}
               onChange={(url) => update('videoUrl', url)}
+              resourceId={id}
             />
           </CardContent>
         </Card>
@@ -1380,6 +1381,8 @@ export default function ProListingFormPage() {
                 images={dishForm.imageUrl ? [dishForm.imageUrl] : []}
                 onChange={(next) => setDishForm((current) => ({ ...current, imageUrl: next[0] ?? '' }))}
                 max={1}
+                purpose="dishImage"
+                resourceId={id}
               />
             </div>
             {dishError && <p className="text-xs text-destructive">{dishError}</p>}

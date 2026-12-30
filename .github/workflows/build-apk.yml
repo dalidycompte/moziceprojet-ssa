@@ -34,6 +34,7 @@ env:
   VITE_SUPABASE_URL: https://quvckpanhylwkrjilkoi.supabase.co
   # Clé publishable publique (même valeur que le workflow GitHub Pages).
   VITE_SUPABASE_ANON_KEY: sb_publishable_bvJ6rq-VkSDWUwdTPdKHIg_8oPMEfkz
+  VITE_MEDIA_WORKER_URL: https://mozice-media-worker.marketplacezando-zandoafrica23.workers.dev
   VITE_TARGET: android
 
 jobs:
