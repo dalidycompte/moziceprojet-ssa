@@ -60,7 +60,7 @@ Le CORS du Worker (`ALLOWED_ORIGINS`) et le CORS du bucket R2 sont deux configur
 
 ### 2. Appliquer le contrôle de référence (DDL)
 
-La migration `supabase/migrations/20261230194603_r2_media_reference_check.sql` a été appliquée au seul projet Mozice et son enregistrement ainsi que la fonction ont été vérifiés. Elle permet au Worker de vérifier qu’une URL R2 n’est référencée par aucune colonne métier ni chaîne imbriquée dans `platform_settings.value`. Elle est en lecture seule et limite l’accès aux utilisateurs authentifiés propriétaires ou administrateurs. Les politiques RLS n’ont pas été modifiées.
+La migration `supabase/migrations/20261230194603_r2_media_reference_check.sql` a été appliquée au seul projet Mozice et son enregistrement ainsi que la fonction ont été vérifiés. Cette fonction en lecture seule permet de vérifier qu’une URL R2 n’est référencée par aucune colonne métier ni chaîne imbriquée dans `platform_settings.value`; elle limite l’accès aux utilisateurs authentifiés propriétaires ou administrateurs. Le Worker actuel ne l’appelle pas : son endpoint de suppression répond `503` et ne supprime aucun objet tant qu’une coordination atomique n’est pas mise en œuvre. Les politiques RLS n’ont pas été modifiées.
 
 ### 3. Audit de l’inventaire Supabase
 
