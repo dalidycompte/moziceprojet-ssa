@@ -22,4 +22,11 @@ describe('buildListingSearchFilter', () => {
   it('preserves Unicode letters in French keywords', () => {
     expect(buildListingSearchFilter('Électricité')).toContain('title.ilike.*Électricité*');
   });
+
+  it('matches category labels when listing titles use different wording', () => {
+    expect(buildListingSearchFilter('appartement')).toContain('category.eq.apartment');
+    expect(buildListingSearchFilter('HÔTEL')).toContain('category.eq.hotel');
+    expect(buildListingSearchFilter('voiture')).toContain('category.eq.car_rental');
+    expect(buildListingSearchFilter('location appartement')).not.toContain('category.eq.apartment');
+  });
 });
