@@ -128,14 +128,14 @@ export default function BusinessPage() {
       </nav>
 
       <section className="relative overflow-hidden rounded-lg border border-border shadow-card">
-        <div className="aspect-[16/10] w-full md:aspect-[21/9]">
+        <div className="aspect-[16/10] w-full bg-muted md:aspect-[21/9]">
           {business.banner_url ? (
             <img
               src={business.banner_url}
               alt={`Présentation de ${business.name}`}
               width={1600}
               height={900}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain object-center"
             />
           ) : (
             <div className="h-full w-full bg-gradient-to-br from-primary/25 via-muted to-accent/25" />
@@ -149,7 +149,7 @@ export default function BusinessPage() {
               alt={business.name}
               width={160}
               height={160}
-              className="h-16 w-16 shrink-0 rounded-full border-2 border-white/80 object-cover shadow-lg md:h-20 md:w-20"
+              className="h-16 w-16 shrink-0 rounded-full border-2 border-white/80 bg-white object-contain object-center p-1 shadow-lg md:h-20 md:w-20"
             />
           ) : (
             <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-primary text-xl font-bold text-primary-foreground shadow-lg md:h-20 md:w-20 md:text-2xl">
