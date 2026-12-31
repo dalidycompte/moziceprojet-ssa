@@ -1502,10 +1502,11 @@ export async function fetchVideoFeed(limit = 12, countryCode?: string): Promise<
   let query = supabase
     .from('videos')
     .select(VIDEO_COLUMNS)
-    // La RLS s'appuie sur listing_is_public(listing_id), qui vérifie en
-    // temps réel le statut de l'annonce et la visibilité de l'établissement.
-    // Ne pas filtrer sur videos.is_active : ce champ dénormalisé peut rester
-    // périmé après le renouvellement d'un abonnement.
+    // Une vidéo n'apparaît que si son annonce est réellement publique
+    // (publiée + abonnement actif) : on joint donc la vue public_listings,
+    // qui applique exactement la même règle que les sections de l'accueil.
+    // Filtrer seulement sur listings.status laissait revenir des vidéos
+    // dont l'annonce restait masquée après expiration de l'abonnement.
     .eq('listings.status', 'published')
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false })
@@ -1513,12 +1514,27 @@ export async function fetchVideoFeed(limit = 12, countryCode?: string): Promise<
   if (countryCode) query = query.eq('listings.country_code', countryCode);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? [])
+  const rows = (data ?? [])
     .map((row) => row as unknown as RawVideo)
     .filter((row) => {
       const listing = row.listings as { status?: string } | null | undefined;
       return listing?.status === 'published' && Boolean(row.video_url);
-    })
+    });
+  if (!rows.length) return [];
+  // Double contrôle : ne garder que les vidéos dont l'annonce figure dans
+  // public_listings pour le pays demandé, exactement comme à l'accueil.
+  const listingIds = [...new Set(rows.map((row) => String(row.listing_id)))];
+  let publicQuery = supabase
+    .from('public_listings')
+    .select('id')
+    .in('id', listingIds)
+    .limit(listingIds.length);
+  if (countryCode) publicQuery = publicQuery.eq('country_code', countryCode);
+  const { data: publicRows, error: publicError } = await publicQuery;
+  if (publicError) throw publicError;
+  const publicIds = new Set((publicRows ?? []).map((row) => String((row as { id: string }).id)));
+  return rows
+    .filter((row) => publicIds.has(String(row.listing_id)))
     .map((row) => toVideoFeedItem(row));
 }
 
