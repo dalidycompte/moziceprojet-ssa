@@ -47,6 +47,15 @@
       })();
     </script>
     <script>
+      // Capture précoce de l'événement d'installation PWA : Chrome peut le
+      // déclencher avant même que React ne démarre. On le conserve ici pour
+      // que le bouton « Installer l'application » lance directement
+      // l'installation native au clic, sans passer par un guide manuel.
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        window.__moziceInstallPrompt = event;
+        window.dispatchEvent(new CustomEvent('mozice:install-prompt-ready'));
+      });
       // Enregistrement du service worker PWA (web uniquement ; ignoré dans l'APK Capacitor).
       if ('serviceWorker' in navigator && !window.Capacitor) {
         window.addEventListener('load', () => {
