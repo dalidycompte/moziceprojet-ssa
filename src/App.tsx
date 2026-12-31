@@ -1,7 +1,5 @@
-import { lazy, Suspense } from 'react';
-import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import { Capacitor } from '@capacitor/core';
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
 import { RoleGuard } from '@/components/common/RoleGuard';
@@ -18,8 +16,9 @@ import { CountryProvider } from '@/contexts/CountryContext';
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
-import BusinessPage from '@/pages/public/BusinessPage';
+import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import AboutPage from '@/pages/public/AboutPage';
+import BusinessPage from '@/pages/public/BusinessPage';
 import FavoritesPage from '@/pages/public/FavoritesPage';
 import HomePage from '@/pages/public/HomePage';
 import HowItWorksPage from '@/pages/public/HowItWorksPage';
@@ -84,6 +83,7 @@ const App: React.FC = () => {
           <Routes>
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
+              <Route path="/search" element={<SearchPage />} />
               <Route path="/hotels" element={<SearchPage category="hotel" />} />
               <Route path="/apartments" element={<SearchPage category="apartment" />} />
               <Route path="/restaurants" element={<SearchPage category="restaurant" />} />

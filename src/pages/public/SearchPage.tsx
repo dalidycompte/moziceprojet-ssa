@@ -20,7 +20,7 @@ import { fetchCities, fetchDistricts, searchListings } from '@/services/api';
 import type { AccountType, ListingCardData, SearchFilters } from '@/types/types';
 
 interface SearchPageProps {
-  category: AccountType;
+  category?: AccountType;
 }
 
 function toNumber(value: string): number | undefined {
@@ -246,7 +246,7 @@ export default function SearchPage({ category }: SearchPageProps) {
   const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
   const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
 
-  const categoryMeta = ACCOUNT_TYPES.find((item) => item.value === category) ?? ACCOUNT_TYPES[0];
+  const categoryMeta = category ? ACCOUNT_TYPES.find((item) => item.value === category) : undefined;
 
   const setParam = useCallback(
     (key: string, value: string) => {
@@ -378,8 +378,10 @@ export default function SearchPage({ category }: SearchPageProps) {
   return (
     <div className="pb-6">
       <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-6 md:pt-8">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">{CATEGORY_LABEL[category]}</p>
-        <h1 className="mt-1 text-xl font-bold text-balance md:text-3xl">{categoryMeta.plural}</h1>
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+          {category ? CATEGORY_LABEL[category] : 'Toutes les catégories'}
+        </p>
+        <h1 className="mt-1 text-xl font-bold text-balance md:text-3xl">{categoryMeta?.plural ?? 'Toutes les annonces'}</h1>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">
           Comparez les offres de {country.name}, consultez les avis et contactez directement les professionnels.
         </p>

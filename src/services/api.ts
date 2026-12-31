@@ -1,4 +1,5 @@
 import { supabase } from '@/db/supabase';
+import { buildListingSearchFilter } from '@/lib/listing-search';
 import { isR2MediaConfigured, removeR2Media, uploadMedia } from '@/services/r2Media';
 import type { Json } from '@/types/database.types';
 import type {
@@ -145,12 +146,8 @@ export async function searchListings(filters: SearchFilters = {}): Promise<Listi
   if (filters.city) query = query.eq('city', filters.city);
   if (filters.district) query = query.eq('district', filters.district);
   if (filters.query) {
-    const term = filters.query.replace(/[%,()*]/g, ' ').trim();
-    if (term) {
-      query = query.or(
-        `title.ilike.%${term}%,description.ilike.%${term}%,city.ilike.%${term}%,district.ilike.%${term}%,vehicle_brand.ilike.%${term}%,vehicle_model.ilike.%${term}%`,
-      );
-    }
+    const searchFilter = buildListingSearchFilter(filters.query);
+    if (searchFilter) query = query.or(searchFilter);
   }
   if (filters.minRating) query = query.gte('rating_avg', filters.minRating);
   if (filters.minPrice !== undefined) query = query.gte('price_from', filters.minPrice);
