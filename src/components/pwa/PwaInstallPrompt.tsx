@@ -26,6 +26,13 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+declare global {
+  interface Window {
+    /** Événement d'installation capturé dès le chargement de la page (voir index.html). */
+    __moziceInstallPrompt?: BeforeInstallPromptEvent;
+  }
+}
+
 type Platform = 'android' | 'ios' | 'other';
 
 function detectPlatform(): Platform {
@@ -77,6 +84,9 @@ export function PwaInstallPrompt() {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
     };
+    const onEarlyInstallPrompt = () => {
+      if (window.__moziceInstallPrompt) setDeferredPrompt(window.__moziceInstallPrompt);
+    };
     const onInstalled = () => {
       setVisible(false);
       setDeferredPrompt(null);
@@ -87,7 +97,10 @@ export function PwaInstallPrompt() {
       }
     };
 
+    // L'événement a pu être capturé avant le démarrage de React (index.html).
+    onEarlyInstallPrompt();
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('mozice:install-prompt-ready', onEarlyInstallPrompt);
     window.addEventListener('appinstalled', onInstalled);
 
     const timer = window.setTimeout(() => {
@@ -96,25 +109,37 @@ export function PwaInstallPrompt() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('mozice:install-prompt-ready', onEarlyInstallPrompt);
       window.removeEventListener('appinstalled', onInstalled);
       window.clearTimeout(timer);
     };
   }, []);
 
   const handleInstall = useCallback(async () => {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice.catch(() => null);
-      setDeferredPrompt(null);
-      if (choice?.outcome === 'accepted') {
-        setVisible(false);
-      } else {
-        dismiss();
+    // Installation directe : on privilégie l'événement capturé tôt, puis
+    // celui reçu par le composant. Le clic lance alors immédiatement la
+    // fenêtre native d'installation du navigateur (Android / Chrome).
+    const installPrompt = deferredPrompt ?? window.__moziceInstallPrompt ?? null;
+    if (installPrompt) {
+      try {
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          setVisible(false);
+        } else {
+          dismiss();
+        }
+      } catch {
+        // Événement déjà consommé ou navigateur capricieux : guide manuel.
+        setShowGuide(true);
+      } finally {
+        setDeferredPrompt(null);
+        window.__moziceInstallPrompt = undefined;
       }
       return;
     }
-    // Navigateur sans installation automatique : afficher le guide manuel.
-    setShowGuide((value) => !value);
+    // Navigateur sans installation directe (iOS Safari, Firefox…) : guide manuel.
+    setShowGuide(true);
   }, [deferredPrompt, dismiss]);
 
   if (!visible) return null;
@@ -183,7 +208,8 @@ export function PwaInstallPrompt() {
                   <li className="flex items-start gap-2">
                     <Download className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <span>
-                      Choisissez <strong>« Installer l'application »</strong> (ou « Ajouter à l'écran d'accueil »).
+                      Choisissez <strong>« Installer l'application »</strong> : Mozice s'ajoute directement à
+                      votre écran d'accueil.
                     </span>
                   </li>
                 </>
