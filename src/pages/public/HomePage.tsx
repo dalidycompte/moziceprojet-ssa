@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VideoFeed } from '@/components/videos/VideoFeed';
 import { useCountryLocation } from '@/contexts/CountryContext';
+import { buildCategoryUrl } from '@/lib/category-url';
 import { ACCOUNT_TYPES } from '@/lib/constants';
 import { COUNTRIES } from '@/lib/countries';
 import { useFavoriteToggle } from '@/lib/favorites';
@@ -440,7 +441,7 @@ export default function HomePage() {
             return (
               <Link
                 key={item.value}
-                to={item.path}
+                to={buildCategoryUrl(item.path, { country: countryCode, city, district })}
                 className="card-rule group flex items-center gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-shadow hover:shadow-hover"
               >
                 <SoftIcon icon={Icon} tone={CATEGORY_TONES[item.value]} size="md" />

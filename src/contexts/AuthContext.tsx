@@ -1,12 +1,35 @@
+import { Capacitor } from '@capacitor/core';
 import type { User } from '@supabase/supabase-js';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/db/supabase';
+import { buildPasswordResetRedirectTo } from '@/lib/password-recovery';
 import { fetchProfile } from '@/services/api';
 import type { AccountType, Profile } from '@/types/types';
 
 const LOCK_KEY = 'mozice23_login_attempts';
 const MAX_ATTEMPTS = 5;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
+
+let passwordRecoveryDetected = false;
+const passwordRecoverySubscribers = new Set<(isRecovery: boolean) => void>();
+
+function publishPasswordRecoveryState(isRecovery: boolean) {
+  passwordRecoveryDetected = isRecovery;
+  for (const subscriber of passwordRecoverySubscribers) subscriber(isRecovery);
+}
+
+// Inscrire ce listener au niveau du module, avant que le composant ne monte :
+// l'échange PKCE peut terminer pendant la restauration initiale de session.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') publishPasswordRecoveryState(true);
+  if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') publishPasswordRecoveryState(false);
+});
+
+function subscribeToPasswordRecovery(listener: (isRecovery: boolean) => void) {
+  passwordRecoverySubscribers.add(listener);
+  listener(passwordRecoveryDetected);
+  return () => passwordRecoverySubscribers.delete(listener);
+}
 
 interface AttemptRecord {
   count: number;
@@ -53,6 +76,7 @@ interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
+  isPasswordRecovery: boolean;
   isAdmin: boolean;
   isPro: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -65,6 +89,7 @@ interface AuthContextType {
   }) => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
+  finishPasswordRecovery: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -74,10 +99,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const profileLoadedForRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const unsubscribeRecovery = subscribeToPasswordRecovery(setIsPasswordRecovery);
 
     // Le chargement ne se termine qu'une fois la session restaurée ET le profil
     // connu (ou confirmé absent). Sinon, après une actualisation, les gardes de
@@ -119,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      unsubscribeRecovery();
       subscription.unsubscribe();
     };
   }, []);
@@ -308,13 +336,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}reset-password`,
+        redirectTo: buildPasswordResetRedirectTo({
+          isNative: Capacitor.isNativePlatform(),
+          origin: window.location.origin,
+          baseUrl: import.meta.env.BASE_URL,
+        }),
       });
       if (error) throw error;
       return { error: null };
     } catch (error) {
       return { error: error as Error };
     }
+  }, []);
+
+  const finishPasswordRecovery = useCallback(() => {
+    publishPasswordRecoveryState(false);
   }, []);
 
   const value: AuthContextType = {
@@ -324,6 +360,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // (y compris après une connexion). Les gardes attendent donc toujours que
     // le profil soit connu — ou confirmé absent — avant de rediriger.
     loading: loading || profileLoading,
+    isPasswordRecovery,
     isAdmin: profile?.role === 'admin',
     isPro: Boolean(profile?.account_type) || profile?.role === 'admin',
     signIn,
@@ -332,6 +369,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     completeSecuritySetup,
     refreshProfile,
     resetPassword,
+    finishPasswordRecovery,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
