@@ -1,0 +1,32 @@
+{
+  "name": "Mozice — Hôtels, appartements, restaurants et voitures",
+  "short_name": "Mozice",
+  "description": "Mozice — Hôtels, appartements, restaurants et location de voitures à portée de clic. Trouvez et réservez tout au même endroit.",
+  "lang": "fr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0E9F6E",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

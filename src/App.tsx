@@ -10,6 +10,7 @@ import { ProShell } from '@/components/layouts/ProShell';
 import { PublicLayout } from '@/components/layouts/PublicLayout';
 import { NativeBackButton } from '@/components/native/NativeBackButton';
 import { NativePermissions } from '@/components/native/NativePermissions';
+import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CountryProvider } from '@/contexts/CountryContext';
@@ -74,6 +75,7 @@ const App: React.FC = () => {
     <Router basename={import.meta.env.BASE_URL}>
       <NativePermissions />
       <NativeBackButton />
+      <PwaInstallPrompt />
       <AuthProvider>
         <CountryProvider>
         <RouteGuard>
