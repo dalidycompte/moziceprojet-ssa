@@ -10,21 +10,65 @@ import { getVisitorGender, getVisitorId, getVisitorName, setVisitorGender, setVi
 import { addVideoComment, fetchVideoComments } from '@/services/api';
 import type { VideoComment, VideoFeedItem } from '@/types/types';
 import { cn } from '@/lib/utils';
-import { Mars, Venus } from 'lucide-react';
 
-/** Avatar d'un commentaire : silhouette femme/homme selon le genre choisi, initiale sinon. */
+/** Visage humain stylisé (vue 24x24) : peau, cheveux et traits différenciés femme/homme. */
+function HumanFaceAvatar({ gender, className }: { gender: 'femme' | 'homme'; className?: string }) {
+  if (gender === 'femme') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} role="img" aria-label="Avatar d'une femme" aria-hidden={false}>
+        {/* Cheveux longs */}
+        <path d="M12 2.5c-4 0-6.5 2.8-6.5 7v9.5h3.2v-8.2c0-2 .6-3.6 1.6-4.7-.2 1-.3 2.1-.3 3.3 0 1 .1 2 .4 3 .4 1.3 1 2.1 1.6 2.1s1.2-.8 1.6-2.1c.3-1 .4-2 .4-3 0-1.2-.1-2.3-.3-3.3 1 1.1 1.6 2.7 1.6 4.7v8.2h3.2V9.5c0-4.2-2.5-7-6.5-7z" fill="#5b3a29" />
+        {/* Visage */}
+        <ellipse cx="12" cy="10.2" rx="4.6" ry="5.2" fill="#f3c79b" />
+        {/* Yeux */}
+        <circle cx="10.2" cy="10.3" r="0.55" fill="#2f2f2f" />
+        <circle cx="13.8" cy="10.3" r="0.55" fill="#2f2f2f" />
+        {/* Sourcils */}
+        <path d="M9.4 9.2c.5-.4 1.1-.4 1.6 0M13 9.2c.5-.4 1.1-.4 1.6 0" stroke="#5b3a29" strokeWidth="0.45" strokeLinecap="round" fill="none" />
+        {/* Nez */}
+        <path d="M12 11.2v1.6" stroke="#d9a06b" strokeWidth="0.5" strokeLinecap="round" />
+        {/* Bouche */}
+        <path d="M10.8 13.7c.7.5 1.7.5 2.4 0" stroke="#b5524a" strokeWidth="0.55" strokeLinecap="round" fill="none" />
+        {/* Joues */}
+        <circle cx="9" cy="12.4" r="0.85" fill="#f2a18e" opacity="0.55" />
+        <circle cx="15" cy="12.4" r="0.85" fill="#f2a18e" opacity="0.55" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} role="img" aria-label="Avatar d'un homme" aria-hidden={false}>
+      {/* Cheveux courts */}
+      <path d="M6.8 10.5c-.3-4.6 2-7.5 5.2-7.5s5.5 2.9 5.2 7.5c-.1 1.5-.5 2.4-1 3.1-.6-1.6-1.2-2.9-2-3.8-.8-.9-1.4-1.2-2.2-1.2s-1.4.3-2.2 1.2c-.8.9-1.4 2.2-2 3.8-.5-.7-.9-1.6-1-3.1z" fill="#2e2a26" />
+      {/* Visage */}
+      <ellipse cx="12" cy="11.6" rx="4.8" ry="5.6" fill="#eab68a" />
+      {/* Barbe */}
+      <path d="M7.6 12.8c.5 3.1 2.2 5 4.4 5s3.9-1.9 4.4-5c-1 .6-1.8.8-2.6.5-.5-.2-1.1-.6-1.8-.6s-1.3.4-1.8.6c-.8.3-1.6.1-2.6-.5z" fill="#3a332c" opacity="0.9" />
+      {/* Yeux */}
+      <circle cx="10.2" cy="11.4" r="0.55" fill="#2f2f2f" />
+      <circle cx="13.8" cy="11.4" r="0.55" fill="#2f2f2f" />
+      {/* Sourcils */}
+      <path d="M9.3 10.2h1.8M12.9 10.2h1.8" stroke="#2e2a26" strokeWidth="0.55" strokeLinecap="round" />
+      {/* Nez */}
+      <path d="M12 12.1v1.5" stroke="#cf9457" strokeWidth="0.5" strokeLinecap="round" />
+      {/* Bouche */}
+      <path d="M11 15.6c.6.4 1.4.4 2 0" stroke="#8a5a3b" strokeWidth="0.55" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+/** Avatar d'un commentaire : visage de femme ou d'homme selon le genre choisi, initiale sinon. */
 function CommentAvatar({ gender, authorName }: { gender?: 'femme' | 'homme' | null; authorName: string }) {
   if (gender === 'femme') {
     return (
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600" role="img" aria-label="Commentaire d'une visiteuse">
-        <Venus className="h-5 w-5" strokeWidth={2.2} />
+        <HumanFaceAvatar gender="femme" className="h-7 w-7" />
       </span>
     );
   }
   if (gender === 'homme') {
     return (
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600" role="img" aria-label="Commentaire d'un visiteur">
-        <Mars className="h-5 w-5" strokeWidth={2.2} />
+        <HumanFaceAvatar gender="homme" className="h-7 w-7" />
       </span>
     );
   }
@@ -177,7 +221,7 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
                 )}
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                  <Venus className="h-4 w-4" strokeWidth={2.2} />
+                  <HumanFaceAvatar gender="femme" className="h-5 w-5" />
                 </span>
                 Femme
               </button>
@@ -194,7 +238,7 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
                 )}
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600">
-                  <Mars className="h-4 w-4" strokeWidth={2.2} />
+                  <HumanFaceAvatar gender="homme" className="h-5 w-5" />
                 </span>
                 Homme
               </button>
