@@ -92,6 +92,9 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
   const [authorName, setAuthorName] = useState(() => getVisitorName());
   const [authorGender, setAuthorGender] = useState<VisitorGender | null>(() => getVisitorGender());
   const [sending, setSending] = useState(false);
+  // Nom + genre masqués au départ : ils s'affichent quand le visiteur clique
+  // sur le champ de saisie, et se referment après une publication réussie.
+  const [identityExpanded, setIdentityExpanded] = useState(false);
 
   const load = useCallback(async (videoId: string) => {
     setLoading(true);
@@ -139,6 +142,7 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
         ...previous,
       ]);
       setContent('');
+      setIdentityExpanded(false);
       onCommentAdded(video.id, created.comment_count);
       toast.success('Votre commentaire est publié.');
     } catch (error) {
@@ -193,61 +197,6 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
 
         <form onSubmit={submit} className="space-y-2 border-t border-border p-4">
           <div className="space-y-1.5">
-            <Label htmlFor="comment-name" className="text-xs text-muted-foreground">
-              Votre nom (facultatif)
-            </Label>
-            <Input
-              id="comment-name"
-              value={authorName}
-              onChange={(event) => setAuthorName(event.target.value)}
-              placeholder="Visiteur"
-              maxLength={40}
-              className="min-h-11"
-            />
-          </div>
-          <fieldset className="space-y-1.5">
-            <legend className="text-xs text-muted-foreground">Votre genre (pour votre avatar)</legend>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Genre pour l'avatar du commentaire">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={authorGender === 'femme'}
-                onClick={() => setAuthorGender(authorGender === 'femme' ? null : 'femme')}
-                className={cn(
-                  'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
-                  authorGender === 'femme'
-                    ? 'border-rose-500 bg-rose-50 text-rose-700'
-                    : 'border-input bg-background text-foreground hover:bg-muted',
-                )}
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                  <HumanFaceAvatar gender="femme" className="h-5 w-5" />
-                </span>
-                Femme
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={authorGender === 'homme'}
-                onClick={() => setAuthorGender(authorGender === 'homme' ? null : 'homme')}
-                className={cn(
-                  'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
-                  authorGender === 'homme'
-                    ? 'border-sky-500 bg-sky-50 text-sky-700'
-                    : 'border-input bg-background text-foreground hover:bg-muted',
-                )}
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600">
-                  <HumanFaceAvatar gender="homme" className="h-5 w-5" />
-                </span>
-                Homme
-              </button>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Votre commentaire affichera l’avatar femme ou homme correspondant. Sans choix, l’initiale de votre nom s’affiche.
-            </p>
-          </fieldset>
-          <div className="space-y-1.5">
             <Label htmlFor="comment-content" className="text-xs text-muted-foreground">
               Votre commentaire
             </Label>
@@ -255,12 +204,72 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
               id="comment-content"
               value={content}
               onChange={(event) => setContent(event.target.value)}
+              onFocus={() => setIdentityExpanded(true)}
               placeholder="Partagez votre avis…"
               rows={2}
               maxLength={500}
               className="resize-none"
             />
           </div>
+          {identityExpanded && (
+            <div className="space-y-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="comment-name" className="text-xs text-muted-foreground">
+                  Votre nom (facultatif)
+                </Label>
+                <Input
+                  id="comment-name"
+                  value={authorName}
+                  onChange={(event) => setAuthorName(event.target.value)}
+                  placeholder="Visiteur"
+                  maxLength={40}
+                  className="min-h-11"
+                />
+              </div>
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs text-muted-foreground">Votre genre (pour votre avatar)</legend>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Genre pour l'avatar du commentaire">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={authorGender === 'femme'}
+                    onClick={() => setAuthorGender(authorGender === 'femme' ? null : 'femme')}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
+                      authorGender === 'femme'
+                        ? 'border-rose-500 bg-rose-50 text-rose-700'
+                        : 'border-input bg-background text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                      <HumanFaceAvatar gender="femme" className="h-5 w-5" />
+                    </span>
+                    Femme
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={authorGender === 'homme'}
+                    onClick={() => setAuthorGender(authorGender === 'homme' ? null : 'homme')}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
+                      authorGender === 'homme'
+                        ? 'border-sky-500 bg-sky-50 text-sky-700'
+                        : 'border-input bg-background text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                      <HumanFaceAvatar gender="homme" className="h-5 w-5" />
+                    </span>
+                    Homme
+                  </button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Votre commentaire affichera le visage femme ou homme correspondant. Sans choix, l’initiale de votre nom s’affiche.
+                </p>
+              </fieldset>
+            </div>
+          )}
           <Button type="submit" disabled={sending} className="min-h-11 w-full gap-2">
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Publier
