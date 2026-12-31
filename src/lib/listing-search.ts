@@ -16,6 +16,21 @@ const LISTING_SEARCH_COLUMNS = [
   'restaurant_variant',
 ] as const;
 
+const CATEGORY_KEYWORDS: Record<string, string> = {
+  hotel: 'hotel',
+  hotels: 'hotel',
+  appartement: 'apartment',
+  appartements: 'apartment',
+  maison: 'apartment',
+  maisons: 'apartment',
+  restaurant: 'restaurant',
+  restaurants: 'restaurant',
+  voiture: 'car_rental',
+  voitures: 'car_rental',
+  automobile: 'car_rental',
+  automobiles: 'car_rental',
+};
+
 /** Build a PostgREST OR expression from user-entered text without exposing its filter grammar. */
 export function buildListingSearchFilter(input: string): string | null {
   // PostgREST's .or() accepts a filter expression. Remove expression delimiters and
@@ -28,5 +43,9 @@ export function buildListingSearchFilter(input: string): string | null {
   if (!term) return null;
 
   const pattern = `*${term}*`;
-  return LISTING_SEARCH_COLUMNS.map((column) => `${column}.ilike.${pattern}`).join(',');
+  const normalizedTerm = term.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const category = CATEGORY_KEYWORDS[normalizedTerm];
+  const filters = LISTING_SEARCH_COLUMNS.map((column) => `${column}.ilike.${pattern}`);
+  if (category) filters.unshift(`category.eq.${category}`);
+  return filters.join(',');
 }
