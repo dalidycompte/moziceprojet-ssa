@@ -58,6 +58,7 @@ import {
   fetchListingDetail,
   sendAnonymousMessage,
   startConversation,
+  trackListingEvent,
   trackListingView,
 } from '@/services/api';
 import type { Dish, ListingDetail } from '@/types/types';
