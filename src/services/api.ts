@@ -1088,6 +1088,35 @@ export async function logAdminAction(input: {
   if (error) console.error('logAdminAction failed', error.message);
 }
 
+/**
+ * Suppression définitive et irréversible d'un compte utilisateur (admin uniquement).
+ * Passe par l'Edge Function `admin-delete-user` qui vérifie que l'appelant est
+ * administrateur, refuse l'auto-suppression et la suppression d'un autre admin,
+ * puis supprime le compte auth.users (les données liées sont supprimées en cascade).
+ */
+export async function deleteUserPermanently(userId: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('admin-delete-user', {
+    body: { user_id: userId },
+  });
+  if (error) {
+    // Sur les erreurs HTTP de fonction, le message utile est dans le corps JSON renvoyé.
+    let message = error.message;
+    const context = (error as { context?: { json?: () => Promise<unknown> } }).context;
+    if (context && typeof context.json === 'function') {
+      try {
+        const payload = (await context.json()) as { error?: string } | null;
+        if (payload?.error) message = payload.error;
+      } catch {
+        // Garde le message d'origine si le corps n'est pas du JSON.
+      }
+    }
+    throw new Error(message);
+  }
+  const result = data as { deleted?: boolean; error?: string } | null;
+  if (result?.error) throw new Error(result.error);
+  if (!result?.deleted) throw new Error('La suppression du compte n’a pas abouti.');
+}
+
 export async function fetchAdminLogs() {
   const { data, error } = await supabase.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(50);
   if (error) throw error;
@@ -1556,12 +1585,14 @@ export async function addVideoComment(
   visitorId: string,
   authorName: string,
   content: string,
-): Promise<{ id: string; author_name: string; content: string; created_at: string; comment_count: number }> {
+  authorGender?: 'femme' | 'homme' | null,
+): Promise<{ id: string; author_name: string; content: string; author_gender: 'femme' | 'homme' | null; created_at: string; comment_count: number }> {
   const { data, error } = await supabase.rpc('add_video_comment', {
     p_video_id: videoId,
     p_visitor_id: visitorId,
     p_author_name: authorName,
     p_content: content,
+    p_author_gender: authorGender ?? null,
   });
   if (error) throw error;
   const payload = (data ?? {}) as Record<string, unknown>;
@@ -1569,6 +1600,7 @@ export async function addVideoComment(
     id: String(payload.id ?? ''),
     author_name: String(payload.author_name ?? 'Visiteur'),
     content: String(payload.content ?? content),
+    author_gender: payload.author_gender === 'femme' || payload.author_gender === 'homme' ? payload.author_gender : null,
     created_at: String(payload.created_at ?? new Date().toISOString()),
     comment_count: Number(payload.comment_count ?? 0),
   };
@@ -1582,6 +1614,7 @@ export async function fetchVideoComments(videoId: string): Promise<VideoComment[
     author_name: row.author_name,
     content: row.content,
     created_at: row.created_at,
+    author_gender: row.author_gender === 'femme' || row.author_gender === 'homme' ? row.author_gender : null,
   }));
 }
 

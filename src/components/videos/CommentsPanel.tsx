@@ -6,9 +6,34 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/format';
-import { getVisitorId, getVisitorName, setVisitorName } from '@/lib/visitor';
+import { getVisitorGender, getVisitorId, getVisitorName, setVisitorGender, setVisitorName, type VisitorGender } from '@/lib/visitor';
 import { addVideoComment, fetchVideoComments } from '@/services/api';
 import type { VideoComment, VideoFeedItem } from '@/types/types';
+import { cn } from '@/lib/utils';
+import { Mars, Venus } from 'lucide-react';
+
+/** Avatar d'un commentaire : silhouette femme/homme selon le genre choisi, initiale sinon. */
+function CommentAvatar({ gender, authorName }: { gender?: 'femme' | 'homme' | null; authorName: string }) {
+  if (gender === 'femme') {
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600" role="img" aria-label="Commentaire d'une visiteuse">
+        <Venus className="h-5 w-5" strokeWidth={2.2} />
+      </span>
+    );
+  }
+  if (gender === 'homme') {
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600" role="img" aria-label="Commentaire d'un visiteur">
+        <Mars className="h-5 w-5" strokeWidth={2.2} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground" role="img" aria-label={`Commentaire de ${authorName}`}>
+      {authorName.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 interface CommentsPanelProps {
   video: VideoFeedItem | null;
@@ -21,6 +46,7 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
   const [loading, setLoading] = useState(false);
   const [content, setContent] = useState('');
   const [authorName, setAuthorName] = useState(() => getVisitorName());
+  const [authorGender, setAuthorGender] = useState<VisitorGender | null>(() => getVisitorGender());
   const [sending, setSending] = useState(false);
 
   const load = useCallback(async (videoId: string) => {
@@ -61,10 +87,11 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
     }
     setSending(true);
     try {
-      const created = await addVideoComment(video.id, getVisitorId(), authorName.trim() || 'Visiteur', value);
+      const created = await addVideoComment(video.id, getVisitorId(), authorName.trim() || 'Visiteur', value, authorGender);
       setVisitorName(authorName.trim());
+      setVisitorGender(authorGender);
       setComments((previous) => [
-        { id: created.id, author_name: created.author_name, content: created.content, created_at: created.created_at },
+        { id: created.id, author_name: created.author_name, content: created.content, created_at: created.created_at, author_gender: created.author_gender },
         ...previous,
       ]);
       setContent('');
@@ -104,9 +131,7 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
             <ul className="space-y-3">
               {comments.map((comment) => (
                 <li key={comment.id} className="flex items-start gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
-                    {comment.author_name.slice(0, 1).toUpperCase()}
-                  </span>
+                  <CommentAvatar gender={comment.author_gender} authorName={comment.author_name} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <p className="truncate text-sm font-semibold">{comment.author_name}</p>
@@ -136,6 +161,48 @@ export function CommentsPanel({ video, onClose, onCommentAdded }: CommentsPanelP
               className="min-h-11"
             />
           </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs text-muted-foreground">Votre genre (pour votre avatar)</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Genre pour l'avatar du commentaire">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={authorGender === 'femme'}
+                onClick={() => setAuthorGender(authorGender === 'femme' ? null : 'femme')}
+                className={cn(
+                  'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
+                  authorGender === 'femme'
+                    ? 'border-rose-500 bg-rose-50 text-rose-700'
+                    : 'border-input bg-background text-foreground hover:bg-muted',
+                )}
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                  <Venus className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+                Femme
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={authorGender === 'homme'}
+                onClick={() => setAuthorGender(authorGender === 'homme' ? null : 'homme')}
+                className={cn(
+                  'flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors',
+                  authorGender === 'homme'
+                    ? 'border-sky-500 bg-sky-50 text-sky-700'
+                    : 'border-input bg-background text-foreground hover:bg-muted',
+                )}
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                  <Mars className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+                Homme
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Votre commentaire affichera l’avatar femme ou homme correspondant. Sans choix, l’initiale de votre nom s’affiche.
+            </p>
+          </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="comment-content" className="text-xs text-muted-foreground">
               Votre commentaire

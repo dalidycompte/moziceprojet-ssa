@@ -1,5 +1,8 @@
 const VISITOR_KEY = 'mozice23_visitor_id';
 const VISITOR_NAME_KEY = 'mozice23_visitor_name';
+const VISITOR_GENDER_KEY = 'mozice23_visitor_gender';
+
+export type VisitorGender = 'femme' | 'homme';
 
 function randomId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -40,5 +43,29 @@ export function setVisitorName(name: string): void {
     window.localStorage.setItem(VISITOR_NAME_KEY, name.slice(0, 40));
   } catch {
     /* stockage indisponible : le nom reste facultatif */
+  }
+}
+
+/** Genre choisi par le visiteur pour l'avatar de ses commentaires. */
+export function getVisitorGender(): VisitorGender | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = window.localStorage.getItem(VISITOR_GENDER_KEY);
+    return value === 'femme' || value === 'homme' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setVisitorGender(gender: VisitorGender | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (gender === 'femme' || gender === 'homme') {
+      window.localStorage.setItem(VISITOR_GENDER_KEY, gender);
+    } else {
+      window.localStorage.removeItem(VISITOR_GENDER_KEY);
+    }
+  } catch {
+    /* stockage indisponible : le genre ne sera pas mémorisé */
   }
 }
