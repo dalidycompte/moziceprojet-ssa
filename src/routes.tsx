@@ -15,6 +15,7 @@ export interface RouteConfig {
  */
 export const routes: RouteConfig[] = [
   { name: 'Accueil', path: '/', public: true },
+  { name: 'Toutes les annonces', path: '/search', public: true },
   { name: 'Hôtels', path: '/hotels', public: true },
   { name: 'Appartements', path: '/apartments', public: true },
   { name: 'Restaurants', path: '/restaurants', public: true },
