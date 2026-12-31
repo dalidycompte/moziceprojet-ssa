@@ -993,7 +993,7 @@ export default function ListingDetailPage() {
                         src={listing.business.logo_url}
                         alt={listing.business.name}
                         loading="lazy"
-                        className="h-11 w-11 rounded-full border border-border object-cover"
+                        className="h-11 w-11 rounded-full border border-border bg-white object-contain object-center p-0.5"
                       />
                     ) : (
                       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">

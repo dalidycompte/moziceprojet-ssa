@@ -285,6 +285,53 @@ export default function ProProfilePage() {
               </div>
             </div>
 
+            {/* Aperçu fidèle : exactement le cadrage vu par les visiteurs sur
+                la fiche publique — image entière, centrée, jamais coupée. */}
+            {(form.bannerUrl || form.logoUrl) && (
+              <div className="space-y-2">
+                <Label>Aperçu sur votre fiche publique</Label>
+                <div className="relative overflow-hidden rounded-lg border border-border">
+                  <div className="aspect-[16/10] w-full bg-muted md:aspect-[21/9]">
+                    {form.bannerUrl ? (
+                      <img
+                        src={form.bannerUrl}
+                        alt="Aperçu de votre bannière"
+                        className="h-full w-full object-contain object-center"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-gradient-to-br from-primary/25 via-muted to-accent/25" />
+                    )}
+                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 md:gap-4 md:p-6">
+                    {form.logoUrl ? (
+                      <img
+                        src={form.logoUrl}
+                        alt="Aperçu de votre logo"
+                        className="h-16 w-16 shrink-0 rounded-full border-2 border-white/80 bg-white object-contain object-center p-1 shadow-lg md:h-20 md:w-20"
+                      />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-primary text-xl font-bold text-primary-foreground shadow-lg md:h-20 md:w-20 md:text-2xl">
+                        {(form.name.trim().slice(0, 1) || 'M').toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xl font-bold text-white md:text-3xl">
+                        {form.name.trim() || 'Nom de votre établissement'}
+                      </p>
+                      <p className="mt-1 text-xs text-white/85 md:text-sm">
+                        {CATEGORY_LABEL[form.accountType]}
+                        {form.city ? ` · ${form.city}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Voici exactement comment vos visiteurs verront votre bannière et votre logo : l’image est affichée en entier, centrée dans l’encadrement, sans être coupée.
+                </p>
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="pro-name">Nom professionnel *</Label>
               <Input
