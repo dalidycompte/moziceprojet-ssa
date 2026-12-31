@@ -230,6 +230,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Ce nom d'utilisateur est déjà utilisé.");
       }
 
+      // Unicité du numéro de téléphone : un numéro déjà enregistré sur un
+      // compte existant est refusé (comparaison sur les chiffres uniquement,
+      // indicatif pays inclus). Si le compte lié à ce numéro a été supprimé
+      // définitivement par l'administrateur, sa ligne profil a disparu et le
+      // numéro redevient libre. La contrainte unique en base
+      // (profiles_phone_digits_unique) garantit ce refus même en cas de
+      // formats différents ou d'inscriptions simultanées.
+      const phoneDigits = (payload.phone ?? '').replace(/[^\d]/g, '');
+      const normalizedPhone = phoneDigits
+        ? `${(payload.phone ?? '').trim().startsWith('+') ? '+' : ''}${phoneDigits}`
+        : payload.phone;
+      if (phoneDigits) {
+        const { data: phoneOwners, error: phoneLookupError } = await supabase
+          .from('profiles')
+          .select('id, phone')
+          .not('phone', 'is', null)
+          .limit(500);
+        if (phoneLookupError) throw phoneLookupError;
+        const phoneTaken = (phoneOwners ?? []).some(
+          (row) => (row.phone ?? '').replace(/[^\d]/g, '') === phoneDigits,
+        );
+        if (phoneTaken) {
+          throw new Error(
+            'Ce numéro de téléphone est déjà enregistré sur un compte Mozice. Connectez-vous avec ce compte ou utilisez un autre numéro.',
+          );
+        }
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password: payload.password,
@@ -273,11 +301,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error: profileError } = await supabase
           .from('profiles')
           .update({
-            phone: payload.phone,
+            phone: normalizedPhone,
             country_code: payload.countryCode,
           })
           .eq('id', userId);
-        if (profileError) console.error('Profile completion failed', profileError.message);
+        if (profileError) {
+          // Filet de sécurité si le numéro a été pris entre le contrôle
+          // ci-dessus et l'enregistrement du profil (contrainte unique).
+          if (profileError.code === '23505') {
+            throw new Error(
+              'Ce numéro de téléphone est déjà enregistré sur un compte Mozice. Connectez-vous avec ce compte ou utilisez un autre numéro.',
+            );
+          }
+          console.error('Profile completion failed', profileError.message);
+        }
 
         // Question + réponses secrètes enregistrées en une seule
         // transaction serveur (bcrypt salé, coût 12) : le navigateur
