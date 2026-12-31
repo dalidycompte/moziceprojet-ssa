@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
   Tag,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -67,6 +68,7 @@ import {
 import { COUNTRIES, getCountry } from '@/lib/countries';
 import { formatCurrency, formatDate, initials } from '@/lib/format';
 import {
+  deleteUserPermanently,
   fetchPaymentsWithPlan,
   fetchSubscriptionWithPlan,
   grantFreePeriod,
@@ -159,6 +161,8 @@ export default function AdminUsersPage() {
   const [banTarget, setBanTarget] = useState<Profile | null>(null);
   const [banReason, setBanReason] = useState('');
   const [banning, setBanning] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -420,6 +424,38 @@ export default function AdminUsersPage() {
     finally { setBanning(false); }
   };
 
+  const confirmDeleteUser = async () => {
+    if (!deleteTarget || deleteTarget.id === user?.id || deleteTarget.role === 'admin') return;
+    setDeletingUser(true);
+    try {
+      await deleteUserPermanently(deleteTarget.id);
+      if (user?.id) {
+        await logAdminAction({
+          adminId: user.id,
+          action: 'user.deleted_permanently',
+          targetType: 'profile',
+          targetId: deleteTarget.id,
+          details: {
+            email: deleteTarget.email,
+            username: deleteTarget.username,
+            name: `${deleteTarget.first_name ?? ''} ${deleteTarget.last_name ?? ''}`.trim(),
+          },
+        });
+      }
+      toast.success('Compte supprimé définitivement.');
+      if (detailProfile?.id === deleteTarget.id) {
+        setDetailProfile(null);
+        setDetail(null);
+      }
+      setDeleteTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(`Suppression impossible : ${(err as Error).message}`);
+    } finally {
+      setDeletingUser(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-5">
@@ -674,6 +710,15 @@ export default function AdminUsersPage() {
                               >
                                 <Ban className="mr-2 h-4 w-4" />
                                 {profile.banned_at ? 'Lever le bannissement' : 'Bannir définitivement'}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={profile.id === user?.id || profile.role === 'admin'}
+                                onSelect={() => setDeleteTarget(profile)}
+                                className="font-medium text-destructive focus:text-destructive"
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Supprimer définitivement
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1073,6 +1118,29 @@ export default function AdminUsersPage() {
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction disabled={banning || (!banTarget?.banned_at && !banReason.trim())} onClick={(event) => { event.preventDefault(); void confirmBan(); }}>
               {banning ? 'Traitement…' : banTarget?.banned_at ? 'Lever le bannissement' : 'Bannir'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deletingUser && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer définitivement ce compte ?</AlertDialogTitle>
+            <AlertDialogDescription className="text-pretty">
+              {deleteTarget
+                ? `Le compte de ${`${deleteTarget.first_name ?? ''} ${deleteTarget.last_name ?? ''}`.trim() || 'cet utilisateur'} (${deleteTarget.email ?? 'sans e-mail'}) sera supprimé définitivement, avec son établissement, ses annonces, ses abonnements et ses données associées. Cette action est irréversible : le compte ne pourra pas être récupéré.`
+                : 'Ce compte sera supprimé définitivement. Cette action est irréversible.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingUser}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingUser}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => { event.preventDefault(); void confirmDeleteUser(); }}
+            >
+              {deletingUser ? 'Suppression…' : 'Supprimer définitivement'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -153,6 +153,8 @@ export interface VideoComment {
   author_name: string;
   content: string;
   created_at: string;
+  /** Genre choisi par le visiteur (avatar homme/femme) ; null pour les anciens commentaires. */
+  author_gender?: 'femme' | 'homme' | null;
 }
 
 export interface TrialSettings {
