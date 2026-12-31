@@ -1,5 +1,5 @@
 import { Loader2, RotateCcw, SearchX, SlidersHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CountryOptionLabel } from '@/components/common/CountryOptionLabel';
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCountryLocation } from '@/contexts/CountryContext';
+import { filterListingsByCategory } from '@/lib/category-results';
 import { ACCOUNT_TYPES, CATEGORY_LABEL, PAGE_SIZE, SORT_OPTIONS } from '@/lib/constants';
 import { COUNTRIES } from '@/lib/countries';
 import { useFavorites } from '@/lib/favorites';
@@ -238,6 +239,7 @@ export default function SearchPage({ category }: SearchPageProps) {
   const verified = searchParams.get('verified') === '1';
 
   const [items, setItems] = useState<ListingCardData[]>([]);
+  const requestSequence = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -301,18 +303,23 @@ export default function SearchPage({ category }: SearchPageProps) {
   );
 
   const loadFirstPage = useCallback(async () => {
+    const requestId = ++requestSequence.current;
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
     try {
       const data = await searchListings({ ...filters, limit: PAGE_SIZE, offset: 0 });
-      setItems(data);
-      setHasMore(data.length === PAGE_SIZE);
+      if (requestId !== requestSequence.current) return;
+      const categoryItems = filterListingsByCategory(data, filters.category);
+      setItems(categoryItems);
+      setHasMore(categoryItems.length === PAGE_SIZE);
     } catch (loadError) {
+      if (requestId !== requestSequence.current) return;
       setItems([]);
       setHasMore(false);
       setError((loadError as Error).message || 'La recherche a échoué.');
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }, [filters]);
 
@@ -358,15 +365,19 @@ export default function SearchPage({ category }: SearchPageProps) {
   };
 
   const loadMore = async () => {
+    const requestId = requestSequence.current;
     setLoadingMore(true);
     try {
       const data = await searchListings({ ...filters, limit: PAGE_SIZE, offset: items.length });
-      setItems((previous) => [...previous, ...data]);
-      setHasMore(data.length === PAGE_SIZE);
+      if (requestId !== requestSequence.current) return;
+      const categoryItems = filterListingsByCategory(data, filters.category);
+      setItems((previous) => [...previous, ...categoryItems]);
+      setHasMore(categoryItems.length === PAGE_SIZE);
     } catch (loadError) {
+      if (requestId !== requestSequence.current) return;
       toast.error((loadError as Error).message || 'Le chargement des annonces a échoué.');
     } finally {
-      setLoadingMore(false);
+      if (requestId === requestSequence.current) setLoadingMore(false);
     }
   };
 
@@ -519,8 +530,8 @@ export default function SearchPage({ category }: SearchPageProps) {
         {!loading && !error && items.length === 0 && (
           <div className="mt-3">
             <EmptyState
-              title="Aucune annonce ne correspond à vos filtres"
-              description="Essayez d’élargir votre recherche : changez de ville, retirez le prix maximum ou la note minimale."
+              title={category ? 'Aucune annonce disponible dans cette catégorie pour le moment.' : 'Aucune annonce ne correspond à vos filtres'}
+              description={category ? undefined : 'Essayez d’élargir votre recherche : changez de ville, retirez le prix maximum ou la note minimale.'}
               icon={SearchX}
               action={
                 <Button variant="outline" onClick={resetFilters} className="gap-2">
