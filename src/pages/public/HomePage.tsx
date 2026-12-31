@@ -132,7 +132,7 @@ export default function HomePage() {
 
   const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
   const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
-  const [category, setCategory] = useState<AccountType>('hotel');
+  const [category, setCategory] = useState<AccountType | 'all'>('all');
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -243,14 +243,14 @@ export default function HomePage() {
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const target = ACCOUNT_TYPES.find((item) => item.value === category) ?? ACCOUNT_TYPES[0];
     const params = new URLSearchParams();
     params.set('country', countryCode);
     if (city) params.set('city', city);
     if (district) params.set('district', district);
     if (keyword.trim()) params.set('q', keyword.trim());
     const queryString = params.toString();
-    navigate(queryString ? `${target.path}?${queryString}` : target.path);
+    const targetPath = category === 'all' ? '/search' : ACCOUNT_TYPES.find((item) => item.value === category)?.path ?? '/search';
+    navigate(queryString ? `${targetPath}?${queryString}` : targetPath);
   };
 
   const handleLocate = () => {
@@ -320,8 +320,12 @@ export default function HomePage() {
           className="rounded-lg border border-border bg-card p-4 shadow-hover md:p-6"
           aria-label="Recherche d’annonces"
         >
-          <Tabs value={category} onValueChange={(value) => setCategory(value as AccountType)}>
-            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 bg-muted p-1 md:grid-cols-4">
+          <Tabs value={category} onValueChange={(value) => setCategory(value as AccountType | 'all')}>
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 bg-muted p-1 md:grid-cols-5">
+              <TabsTrigger value="all" className="min-h-12 gap-2 px-2 text-xs md:min-h-10 md:text-sm">
+                <Search className="h-4 w-4 shrink-0" />
+                <span className="truncate">Toutes</span>
+              </TabsTrigger>
               {ACCOUNT_TYPES.map((item) => {
                 const Icon = CATEGORY_ICONS[item.value];
                 return (
